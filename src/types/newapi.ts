@@ -84,7 +84,7 @@ export interface NewApiChannel {
 
 /** UI 消费的渠道归一化视图模型 */
 export interface ChannelViewModel extends NewApiChannel {
-  statusBadge: 'active' | 'disabled' | 'error';
+  statusBadge: 'active' | 'disabled' | 'error' | 'unknown';
   groupList: string[];
   modelList: string[];
   usedUsd: number;

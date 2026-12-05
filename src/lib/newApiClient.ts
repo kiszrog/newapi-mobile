@@ -32,6 +32,8 @@ export function customHeaders(input: unknown): Record<string, string> {
   return result;
 }
 type RequestOptions = {
+  method?: 'GET' | 'PUT' | 'DELETE';
+  json?: Record<string, unknown>;
   skipAuth?: boolean;
   timeoutMs?: number;
   returnEnvelope?: boolean;
@@ -58,6 +60,7 @@ export async function newApiRequest<T>(
   )
     throw Error('无效 API 路径');
   const headers = new Headers(customHeaders(s.customHeaders ?? {}));
+  if (options.json) headers.set('Content-Type', 'application/json');
   if (!options.skipAuth) {
     headers.set('Authorization', `Bearer ${s.accessToken}`);
     headers.set('New-Api-User', String(s.userId));
@@ -70,6 +73,8 @@ export async function newApiRequest<T>(
   try {
     const res = await fetch((proxy || origin).replace(/\/$/, '') + path, {
       headers,
+      method: options.method ?? 'GET',
+      body: options.json ? JSON.stringify(options.json) : undefined,
       signal: abort.signal,
       redirect: 'error',
       credentials: 'omit',

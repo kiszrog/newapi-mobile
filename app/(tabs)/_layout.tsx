@@ -78,7 +78,6 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen name="groups" options={{ href: null }} />
-      <Tabs.Screen name="accounts" options={{ href: null }} />
     </Tabs>
   );
 }

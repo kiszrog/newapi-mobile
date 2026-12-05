@@ -52,51 +52,12 @@ export default function RootLayout() {
               }}
             />
             <Stack.Screen
-              name="users/create-account"
-              options={{
-                animation: 'slide_from_right',
-                presentation: 'card',
-                headerShown: true,
-                title: '添加账号',
-                headerBackTitle: '返回',
-                headerTintColor: colors.text,
-                headerStyle: { backgroundColor: colors.page },
-                headerShadowVisible: false,
-              }}
-            />
-            <Stack.Screen
               name="users/create-user"
               options={{
                 animation: 'slide_from_right',
                 presentation: 'card',
                 headerShown: true,
                 title: '添加用户',
-                headerBackTitle: '返回',
-                headerTintColor: colors.text,
-                headerStyle: { backgroundColor: colors.page },
-                headerShadowVisible: false,
-              }}
-            />
-            <Stack.Screen
-              name="accounts/create"
-              options={{
-                animation: 'slide_from_right',
-                presentation: 'card',
-                headerShown: true,
-                title: '添加账号',
-                headerBackTitle: '返回',
-                headerTintColor: colors.text,
-                headerStyle: { backgroundColor: colors.page },
-                headerShadowVisible: false,
-              }}
-            />
-            <Stack.Screen
-              name="accounts/overview"
-              options={{
-                animation: 'slide_from_right',
-                presentation: 'card',
-                headerShown: true,
-                title: '账号清单',
                 headerBackTitle: '返回',
                 headerTintColor: colors.text,
                 headerStyle: { backgroundColor: colors.page },

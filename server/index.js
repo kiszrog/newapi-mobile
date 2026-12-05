@@ -1,4 +1,5 @@
 const express = require('express');
+const { methodsFor } = require('./channel-routes');
 const cors = require('cors');
 const split = (s = '') =>
   s
@@ -35,33 +36,36 @@ function createProxy(env = process.env, upstreamFetch = fetch) {
     },
     cors({
       origin: [...origins],
-      methods: ['GET', 'OPTIONS'],
+      methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
       allowedHeaders: [...headers, 'X-NewApi-Site'],
     }),
   );
   app.get('/healthz', (_req, res) => res.json({ ok: true }));
-  app.use('/api', async (req, res) => {
-    if (req.method !== 'GET') return res.sendStatus(405);
+  app.use('/api', express.json({ limit: '256kb' }), async (req, res) => {
     const site = req.get('X-NewApi-Site');
     if (!sites.has(site) || !site.startsWith('https://'))
       return res.sendStatus(403);
     const url = new URL(site + req.originalUrl);
+    const methods = methodsFor(url.pathname);
     if (
       url.origin !== site ||
-      ![
-        '/api/status',
-        '/api/user/self',
-        '/api/log/stat',
-        '/api/data/',
-        '/api/channel/',
-      ].includes(url.pathname)
+      !methods ||
+      req.originalUrl.split('?')[0] !== url.pathname
     )
       return res.sendStatus(403);
+    if (!methods.includes(req.method)) return res.sendStatus(405);
+    if (
+      req.method === 'PUT' &&
+      (!req.is('application/json') || !req.body || Array.isArray(req.body))
+    )
+      return res.sendStatus(400);
     try {
       const forwarded = Object.fromEntries(
         headers.filter((k) => req.get(k)).map((k) => [k, req.get(k)]),
       );
       const r = await upstreamFetch(url, {
+        method: req.method,
+        body: req.method === 'PUT' ? JSON.stringify(req.body) : undefined,
         headers: forwarded,
         redirect: 'error',
         signal: AbortSignal.timeout(15000),
