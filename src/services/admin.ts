@@ -10,8 +10,6 @@ import type {
   AdminApiKey,
   ApiKeyUsageBatch,
   AdminGroup,
-  AdminProxy,
-  ProxyQualityCheckResult,
   ChannelMonitor,
   ChannelMonitorHistoryItem,
   ChannelMonitorRunResult,
@@ -201,18 +199,6 @@ export function getChannelMonitorHistory(monitorId: number) {
 
 export function runChannelMonitor(monitorId: number) {
   return adminFetch<ChannelMonitorRunResult>(`/api/v1/admin/channel-monitors/${monitorId}/run`, {
-    method: 'POST',
-  });
-}
-
-export function listProxies(search = '') {
-  return adminFetch<PaginatedData<AdminProxy>>(
-    `/api/v1/admin/proxies${buildQuery({ page: 1, page_size: 50, search: search.trim() })}`
-  );
-}
-
-export function checkProxyQuality(proxyId: number) {
-  return adminFetch<ProxyQualityCheckResult>(`/api/v1/admin/proxies/${proxyId}/quality-check`, {
     method: 'POST',
   });
 }

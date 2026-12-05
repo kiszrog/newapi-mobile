@@ -361,56 +361,6 @@ export type ChannelMonitorRunResult = {
   results?: ChannelMonitorHistoryItem[];
 };
 
-export type ProxyQualityStatus = 'excellent' | 'good' | 'warn' | 'poor' | 'failed' | string;
-
-export type AdminProxy = {
-  id: number;
-  name: string;
-  protocol?: string;
-  host?: string;
-  port?: number;
-  username?: string | null;
-  status?: string;
-  account_count?: number;
-  latency_ms?: number | null;
-  latency_status?: string | null;
-  latency_message?: string | null;
-  ip_address?: string | null;
-  country?: string | null;
-  country_code?: string | null;
-  region?: string | null;
-  city?: string | null;
-  quality_status?: ProxyQualityStatus | null;
-  quality_score?: number | null;
-  quality_grade?: string | null;
-  quality_summary?: string | null;
-  quality_checked?: number | string | null;
-  created_at?: string;
-  updated_at?: string;
-};
-
-export type ProxyQualityCheckResult = {
-  proxy_id?: number;
-  score?: number;
-  grade?: string;
-  summary?: string;
-  checked_at?: string | number | null;
-  base_latency_ms?: number | null;
-  passed_count?: number;
-  warn_count?: number;
-  failed_count?: number;
-  challenge_count?: number;
-  exit_ip?: string | null;
-  country?: string | null;
-  country_code?: string | null;
-  items?: Array<{
-    name?: string;
-    status?: string;
-    message?: string;
-    latency_ms?: number | null;
-  }>;
-};
-
 export type AccountType = 'apikey' | 'oauth' | 'setup-token' | 'upstream';
 
 export type CreateAccountRequest = {

@@ -1,5 +1,5 @@
 import { Redirect, Tabs } from 'expo-router';
-import { ChartNoAxesCombined, Network, Settings2, Signal, Users } from 'lucide-react-native';
+import { ChartNoAxesCombined, ScrollText, Settings2, Signal, Users } from 'lucide-react-native';
 
 import { adminConfigState, hasAuthenticatedAdminSession } from '@/src/store/admin-config';
 import { colors, shadows } from '@/src/theme/colors';
@@ -57,17 +57,17 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="logs"
+        options={{
+          title: '日志',
+          tabBarIcon: ({ color, size }) => <ScrollText color={color} size={size} />,
+        }}
+      />
+      <Tabs.Screen
         name="users"
         options={{
           title: '用户',
           tabBarIcon: ({ color, size }) => <Users color={color} size={size} />,
-        }}
-      />
-      <Tabs.Screen
-        name="proxies"
-        options={{
-          title: '代理池',
-          tabBarIcon: ({ color, size }) => <Network color={color} size={size} />,
         }}
       />
       <Tabs.Screen

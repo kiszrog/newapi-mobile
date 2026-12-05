@@ -123,6 +123,13 @@ export interface NewApiLog {
   other?: string; // JSON 字符串，可能包含首字延迟 frt、缓存命中等信息
 }
 
+export interface LogViewModel extends NewApiLog {
+  typeLabel: string;
+  displayTime: string;
+  amountUsd: number;
+  metadata: Record<string,unknown> | null;
+}
+
 export interface NewApiLogStat {
   quota: number;
   rpm?: number;

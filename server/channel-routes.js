@@ -1,4 +1,5 @@
 const rules = [
+  [/^\/api\/log\/(?:search)?$/, ['GET']],
   [/^\/api\/(?:status|user\/self|log\/stat|data\/|models|group\/)$/, ['GET']],
   [/^\/api\/channel\/(?:[1-9]\d*)?$/, ['GET', 'PUT', 'DELETE']],
   [

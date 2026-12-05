@@ -32,6 +32,11 @@ export function formatLocalDate(value: Date) {
   return `${year}-${month}-${day}`;
 }
 
+export function formatUnixSeconds(seconds: number) {
+  const date = new Date(seconds * 1000);
+  return Number.isSafeInteger(seconds) && Number.isFinite(date.getTime()) ? formatDisplayTime(date.toISOString()) : '--';
+}
+
 export function formatDisplayTime(value?: string | null) {
   if (!value) {
     return '--';
