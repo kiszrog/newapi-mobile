@@ -9,9 +9,7 @@ export const adminConfigState = proxy({
   accounts: [] as NewApiServerConfig[],
   activeAccountId: '',
   hydrated: false,
-  baseUrl: '',
-  adminApiKey: '',
-}); // Legacy clients never receive New API credentials.
+});
 export const hasAuthenticatedAdminSession = (s: { activeAccountId: string }) =>
   Boolean(s.activeAccountId);
 export async function hydrateAdminConfig() {

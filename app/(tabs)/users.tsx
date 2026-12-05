@@ -1,268 +1,293 @@
-﻿import { useQueries, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Button, Text, View, TextInput, Modal, ScrollView } from 'react-native';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-
-import { useDebouncedValue } from '@/src/hooks/use-debounced-value';
-import { formatCompactNumber, formatLocalDate, formatTokenValue } from '@/src/lib/formatters';
-import { queryClient } from '@/src/lib/query-client';
-import { getUser, getUsageStats, listUserApiKeys, listUsers } from '@/src/services/admin';
-import { adminConfigState, hasAuthenticatedAdminSession } from '@/src/store/admin-config';
-import { colors, shadows } from '@/src/theme/colors';
-import type { AdminUser, UsageStats } from '@/src/types/admin';
-
-const { useSnapshot } = require('valtio/react');
-
-type SortOrder = 'desc' | 'asc';
-type RangeKey = '24h' | '7d' | '30d';
-
-function getDateRange(rangeKey: RangeKey) {
-  const end = new Date();
-  const start = new Date();
-
-  if (rangeKey === '24h') {
-    start.setHours(end.getHours() - 23, 0, 0, 0);
-  } else if (rangeKey === '30d') {
-    start.setDate(end.getDate() - 29);
-  } else {
-    start.setDate(end.getDate() - 6);
-  }
-
-  return {
-    start_date: formatLocalDate(start),
-    end_date: formatLocalDate(end),
-    granularity: rangeKey === '24h' ? ('hour' ) : ('day' ),
+import * as Clipboard from 'expo-clipboard';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { useSnapshot } from 'valtio';
+import { adminConfigState } from '../../src/store/admin-config';
+import { ScreenShell } from '../../src/components/screen-shell';
+import { ListCard } from '../../src/components/list-card';
+import { useDebouncedValue } from '../../src/hooks/use-debounced-value';
+import { userKey, listUsers } from '../../src/services/user';
+import {
+  redemptionKey,
+  listCodes,
+  createCodes,
+  deleteCode,
+  toggleCode,
+  statusName,
+  copyText,
+} from '../../src/services/redemption';
+import { writePolicy } from '../../src/services/asset-page';
+import { formatQuota } from '../../src/lib/quota';
+import type {
+  NewApiServerConfig,
+  NewApiUser,
+  NewApiRedemption,
+} from '../../src/types/newapi';
+export default function Assets() {
+  const st = useSnapshot(adminConfigState),
+    s = st.accounts.find((a) => a.id === st.activeAccountId);
+  return s ? <Page key={s.id} s={s} /> : null;
+}
+function Page({ s }: { s: NewApiServerConfig }) {
+  const [codes, tab] = useState(false),
+    [search, S] = useState(''),
+    [panel, P] = useState<'new' | 'keys' | number | null>(null),
+    [keys, K] = useState<string[]>([]),
+    [name, N] = useState(''),
+    [usd, A] = useState(''),
+    [count, C] = useState('1'),
+    [notice, M] = useState('');
+  const k = useDebouncedValue(search.trim()),
+    cache = useQueryClient();
+  const q = useInfiniteQuery({
+    queryKey: [...(codes ? redemptionKey(s.id) : userKey(s.id)), 'list', k],
+    initialPageParam: 1,
+    queryFn: async ({
+      pageParam,
+    }): Promise<{
+      items: (NewApiUser | NewApiRedemption)[];
+      total?: number;
+    }> => (codes ? listCodes(s, k, pageParam) : listUsers(s, k, pageParam)),
+    getNextPageParam: (last, pages) => {
+      const prev = new Set(
+        pages.slice(0, -1).flatMap((p) => p.items.map((x) => x.id)),
+      );
+      const all = new Set([...prev, ...last.items.map((x) => x.id)]);
+      return all.size === prev.size ||
+        (last.total !== undefined && all.size >= last.total)
+        ? undefined
+        : pages.length + 1;
+    },
+  });
+  const w = useMutation({
+    ...writePolicy,
+    mutationFn: async (op: {
+      kind: 'new' | 'toggle' | 'delete';
+      id?: number;
+      status?: number;
+    }) => {
+      if (op.kind === 'new') return createCodes(s, name, usd, Number(count));
+      if (op.kind === 'toggle') await toggleCode(s, op.id!, op.status!);
+      else await deleteCode(s, op.id!);
+      return null;
+    },
+    onSuccess: (r) => {
+      M('');
+      if (r) {
+        K(r);
+        P('keys');
+        N('');
+        A('');
+        C('1');
+      } else P(null);
+    },
+    onError: (e) => M(`${e.message}。请核对记录，不要重复提交。`),
+    onSettled: () => cache.invalidateQueries({ queryKey: redemptionKey(s.id) }),
+  });
+  const close = () => {
+    P(null);
+    K([]);
+    M('');
   };
-}
-
-function formatCost(value?: number) {
-  if (typeof value !== 'number' || Number.isNaN(value)) return '$0.00';
-  return `$${value.toFixed(2)}`;
-}
-
-function formatActivityTime(value?: string) {
-  if (!value) return '时间未知';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '时间未知';
-
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  const hours = String(date.getHours()).padStart(2, '0');
-  const minutes = String(date.getMinutes()).padStart(2, '0');
-  const seconds = String(date.getSeconds()).padStart(2, '0');
-
-  return `${year}/${month}/${day} ${hours}:${minutes}:${seconds}`;
-}
-
-function toTimeValue(value?: string | null) {
-  if (!value) return 0;
-  const time = new Date(value).getTime();
-  return Number.isNaN(time) ? 0 : time;
-}
-
-function getTimeValue(user: AdminUser) {
-  return toTimeValue(user.last_used_at) || toTimeValue(user.updated_at) || toTimeValue(user.created_at) || user.id || 0;
-}
-
-function getUserNameLabel(user: AdminUser) {
-  if (user.username?.trim()) return user.username.trim();
-  if (user.notes?.trim()) return user.notes.trim();
-  return user.email.split('@')[0] || '未命名';
-}
-
-function getErrorMessage(error: unknown) {
-  if (error instanceof Error && error.message) {
-    switch (error.message) {
-      case 'BASE_URL_REQUIRED':
-        return '请先到服务器页填写服务地址。';
-      case 'ADMIN_API_KEY_REQUIRED':
-        return '请先到服务器页填写 Admin Token。';
-      default:
-        return error.message;
+  async function copy(v: string) {
+    try {
+      M((await Clipboard.setStringAsync(v)) ? '已复制' : '复制失败');
+    } catch {
+      M('复制失败');
     }
   }
-
-  return '当前无法加载页面数据，请检查服务地址、Token 和网络。';
-}
-
-function MetricTile({ title, value, tone = 'default' }: { title: string; value: string; tone?: 'default' | 'accent' }) {
-  const backgroundColor = tone === 'accent' ? colors.warningSoft : colors.surfaceSoft;
-  const valueColor = tone === 'accent' ? colors.warning : colors.text;
-
+  const rows = [
+    ...new Map(
+      q.data?.pages.flatMap((p) => p.items.map((x) => [x.id, x] as const)),
+    ).values(),
+  ];
   return (
-    <View style={{ flex: 1, minWidth: 0, backgroundColor, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 12 }}>
-      <Text style={{ fontSize: 11, color: colors.muted }}>{title}</Text>
-      <Text numberOfLines={1} style={{ marginTop: 6, fontSize: 16, fontWeight: '800', color: valueColor }}>
-        {value}
+    <ScreenShell
+      title="用户与资产"
+      subtitle={s.name}
+      right={<Button title="分组" onPress={() => router.push('/groups')} />}
+    >
+      <View style={{ flexDirection: 'row' }}>
+        {['用户管理', '兑换码'].map((x, i) => (
+          <Button
+            key={x}
+            disabled={codes === !!i || w.isPending}
+            title={x}
+            onPress={() => {
+              tab(!!i);
+              S('');
+              M('');
+            }}
+          />
+        ))}
+      </View>
+      <TextInput
+        accessibilityLabel="关键词"
+        placeholder="搜索关键词"
+        value={search}
+        onChangeText={S}
+      />
+      {codes && (
+        <Button
+          title="新建兑换码"
+          onPress={() => {
+            M('');
+            P('new');
+          }}
+        />
+      )}
+      <Text>
+        {q.error?.message ||
+          notice ||
+          (q.isLoading ? '加载中…' : rows.length ? '' : '无匹配记录')}
       </Text>
-    </View>
-  );
-}
-
-function UserCard({ user, usage }: { user: AdminUser; usage?: UsageStats }) {
-  const isAdmin = user.role?.trim().toLowerCase() === 'admin';
-  const userNameLabel = getUserNameLabel(user);
-  const statusLabel = `${isAdmin ? 'admin · ' : ''}${user.status || 'active'} · ${userNameLabel}`;
-  const totalCost = Number(usage?.total_account_cost ?? usage?.total_actual_cost ?? usage?.total_cost ?? 0);
-  const totalTokens = Number(usage?.total_tokens ?? 0);
-  const totalRequests = Number(usage?.total_requests ?? 0);
-
-  return (
-    <View style={{ backgroundColor: colors.surface, borderRadius: 18, padding: 14, borderWidth: 1, borderColor: colors.border, boxShadow: shadows.subtle }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
-        <View style={{ flex: 1 }}>
-          <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: '800', color: colors.text }}>{user.email}</Text>
-          <Text style={{ marginTop: 4, fontSize: 12, color: colors.muted }}>最近使用 {formatActivityTime(user.last_used_at || user.last_active_at || user.updated_at || user.created_at)}</Text>
-        </View>
-        <View style={{ alignSelf: 'flex-start', backgroundColor: user.status === 'inactive' || user.status === 'disabled' ? colors.slateSoft : colors.primarySoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 }}>
-          <Text style={{ fontSize: 10, fontWeight: '700', color: user.status === 'inactive' || user.status === 'disabled' ? colors.textSoft : colors.primaryDark }}>{statusLabel}</Text>
-        </View>
-      </View>
-
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-        <MetricTile title="消费" value={formatCost(totalCost)} tone="accent" />
-        <MetricTile title="总 Token" value={formatTokenValue(totalTokens)} />
-        <MetricTile title="总请求" value={formatCompactNumber(totalRequests)} />
-      </View>
-    </View>
-  );
-}
-
-export default function UsersScreen() {
-  const config = useSnapshot(adminConfigState);
-  const hasAccount = hasAuthenticatedAdminSession(config);
-  const [searchText, setSearchText] = useState('');
-  const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
-  const debouncedSearchText = useDebouncedValue(searchText, 250);
-
-  const usersQuery = useQuery({
-    queryKey: ['users', debouncedSearchText],
-    queryFn: () => listUsers(debouncedSearchText),
-    enabled: hasAccount,
-  });
-
-  const usageRange = useMemo(() => getDateRange('7d'), []);
-
-  const users = useMemo(() => {
-    const items = [...(usersQuery.data?.items ?? [])];
-    items.sort((left, right) => {
-      const value = getTimeValue(left) - getTimeValue(right);
-      return sortOrder === 'desc' ? -value : value;
-    });
-    return items;
-  }, [sortOrder, usersQuery.data?.items]);
-
-  const usageQueries = useQueries({
-    queries: users.map((user) => ({
-      queryKey: ['usage-stats', 'user', user.id, '7d', usageRange.start_date, usageRange.end_date],
-      queryFn: () => getUsageStats({ ...usageRange, user_id: user.id }),
-      enabled: hasAccount,
-      staleTime: 60_000,
-    })),
-  });
-
-  const usageByUserId = useMemo(
-    () => new Map(users.map((user, index) => [user.id, usageQueries[index]?.data] as const)),
-    [users, usageQueries]
-  );
-
-  const errorMessage = getErrorMessage(usersQuery.error);
-
-  return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.page }}>
-      <View style={{ flex: 1, paddingHorizontal: 16, paddingTop: 14 }}>
-        <View style={{ marginBottom: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 28, fontWeight: '700', color: colors.text }}>用户</Text>
-            <Text style={{ marginTop: 4, fontSize: 12, color: colors.muted }}>查看用户列表并进入详情页管理账号。</Text>
-          </View>
-          <Pressable
-            onPress={() => router.push('/users/create-user')}
+      {rows.map((r) =>
+        'username' in r ? (
+          <ListCard
+            key={r.id}
+            title={r.display_name || r.username}
+            meta={`${r.username} · #${r.id} · ${r.group}`}
+            badge={r.status === 1 ? '启用' : '禁用'}
+          >
+            <Text>
+              {r.role === 100
+                ? 'Root'
+                : r.role === 10
+                  ? '管理员'
+                  : r.role === 1
+                    ? '普通用户'
+                    : `角色 ${r.role}`}{' '}
+              · 请求 {r.request_count}
+            </Text>
+            <Text>
+              剩余 {formatQuota(r.quota, s.quotaPerUnit)} · 已用{' '}
+              {formatQuota(r.used_quota, s.quotaPerUnit)}
+            </Text>
+            <Button
+              title="用户详情"
+              onPress={() =>
+                router.push({
+                  pathname: '/users/[id]',
+                  params: { id: r.id, siteId: s.id },
+                })
+              }
+            />
+          </ListCard>
+        ) : (
+          <ListCard
+            key={r.id}
+            title={r.name}
+            meta={`#${r.id} · ${formatQuota(r.quota, s.quotaPerUnit)}`}
+            badge={statusName(r.status)}
+          >
+            <Button
+              disabled={!r.key}
+              title="复制兑换码"
+              onPress={() => copy(r.key)}
+            />
+            <Button
+              disabled={w.isPending || ![1, 2].includes(r.status)}
+              title={r.status === 1 ? '禁用' : '启用'}
+              onPress={() =>
+                w.mutate({ kind: 'toggle', id: r.id, status: r.status })
+              }
+            />
+            <Button
+              title="删除"
+              disabled={w.isPending}
+              onPress={() => {
+                M('');
+                P(r.id);
+              }}
+            />
+          </ListCard>
+        ),
+      )}
+      {q.hasNextPage && (
+        <Button
+          title="加载更多"
+          disabled={q.isFetching}
+          onPress={() => q.fetchNextPage()}
+        />
+      )}
+      <Modal
+        visible={panel !== null}
+        transparent
+        onRequestClose={() => {
+          if (!w.isPending) close();
+        }}
+      >
+        <View
+          style={{
+            flex: 1,
+            justifyContent: 'center',
+            backgroundColor: '#0006',
+            padding: 16,
+          }}
+        >
+          <View
             style={{
-              width: 40,
-              height: 40,
-              borderRadius: 12,
-              backgroundColor: colors.primary,
-              alignItems: 'center',
-              justifyContent: 'center',
+              maxHeight: '85%',
+              backgroundColor: 'white',
+              padding: 16,
+              gap: 10,
             }}
           >
-            <Text style={{ color: '#fff', fontSize: 24, lineHeight: 24, fontWeight: '500' }}>+</Text>
-          </Pressable>
+            <ScrollView keyboardShouldPersistTaps="handled">
+              {panel === 'new' ? (
+                <>
+                  <Text>新建兑换码</Text>
+                  {[
+                    [name, N, '名称'],
+                    [usd, A, '单码金额 USD'],
+                    [count, C, '数量（1–100）'],
+                  ].map(([val, set, label]) => (
+                    <TextInput
+                      key={String(label)}
+                      placeholder={String(label)}
+                      accessibilityLabel={String(label)}
+                      value={String(val)}
+                      editable={!w.isPending}
+                      onChangeText={set as (v: string) => void}
+                    />
+                  ))}
+                  <Button
+                    title="生成"
+                    disabled={w.isPending}
+                    onPress={() => w.mutate({ kind: 'new' })}
+                  />
+                </>
+              ) : panel === 'keys' ? (
+                <>
+                  <Text>已生成 {keys.length} 个兑换码</Text>
+                  <Text selectable>{copyText(keys)}</Text>
+                  <Button
+                    title="一键复制全部"
+                    onPress={() => copy(copyText(keys))}
+                  />
+                </>
+              ) : typeof panel === 'number' ? (
+                <>
+                  <Text>确认删除兑换码 #{panel}？此操作不可撤回。</Text>
+                  <Button
+                    disabled={w.isPending}
+                    title="确认删除"
+                    onPress={() => w.mutate({ kind: 'delete', id: panel })}
+                  />
+                </>
+              ) : null}
+              <Text accessibilityLiveRegion="polite">{notice}</Text>
+            </ScrollView>
+            <Button title="关闭" disabled={w.isPending} onPress={close} />
+          </View>
         </View>
-
-        <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-          <View style={{ flex: 1, backgroundColor: colors.surface, borderRadius: 16, padding: 10, borderWidth: 1, borderColor: colors.border }}>
-            <TextInput
-              value={searchText}
-              onChangeText={setSearchText}
-              placeholder="搜索邮箱、用户名或备注"
-              placeholderTextColor={colors.faint}
-              style={{ backgroundColor: colors.surfaceSoft, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 11, fontSize: 15, color: colors.text }}
-            />
-          </View>
-          <Pressable
-            onPress={() => setSortOrder((value) => (value === 'desc' ? 'asc' : 'desc'))}
-            style={{ backgroundColor: colors.surface, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 14, minWidth: 92, alignItems: 'center', borderWidth: 1, borderColor: colors.border }}
-          >
-            <Text style={{ fontSize: 11, color: colors.muted }}>时间</Text>
-            <Text style={{ marginTop: 4, fontSize: 13, fontWeight: '700', color: colors.text }}>{sortOrder === 'desc' ? '倒序' : '正序'}</Text>
-          </Pressable>
-        </View>
-
-        {!hasAccount ? (
-          <View style={{ marginTop: 10, backgroundColor: colors.surface, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: colors.border }}>
-            <Text style={{ fontSize: 18, fontWeight: '700', color: colors.text }}>未连接服务器</Text>
-            <Text style={{ marginTop: 8, fontSize: 14, lineHeight: 22, color: colors.muted }}>请先到“服务器”页完成连接，再查看用户列表。</Text>
-            <Pressable
-              style={{ marginTop: 14, alignSelf: 'flex-start', backgroundColor: colors.primary, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12 }}
-              onPress={() => router.push('/settings')}
-            >
-              <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>去配置服务器</Text>
-            </Pressable>
-          </View>
-        ) : usersQuery.isLoading ? (
-          <View style={{ marginTop: 10, backgroundColor: colors.surface, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: colors.border }}>
-            <Text style={{ fontSize: 18, fontWeight: '700', color: colors.text }}>正在加载用户</Text>
-            <Text style={{ marginTop: 8, fontSize: 14, lineHeight: 22, color: colors.muted }}>已连接服务器，正在拉取用户列表。</Text>
-          </View>
-        ) : usersQuery.error ? (
-          <View style={{ marginTop: 10, backgroundColor: colors.surface, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: colors.border }}>
-            <Text style={{ fontSize: 18, fontWeight: '700', color: colors.text }}>加载失败</Text>
-            <View style={{ marginTop: 12, borderRadius: 14, backgroundColor: colors.dangerSoft, paddingHorizontal: 14, paddingVertical: 12 }}>
-              <Text style={{ color: colors.danger, fontSize: 14, lineHeight: 20 }}>{errorMessage}</Text>
-            </View>
-          </View>
-        ) : (
-          <FlatList
-            style={{ marginTop: 10, flex: 1 }}
-            data={users}
-            keyExtractor={(item) => `${item.id}`}
-            showsVerticalScrollIndicator={false}
-            refreshControl={<RefreshControl refreshing={usersQuery.isRefetching} onRefresh={() => void usersQuery.refetch()} tintColor={colors.primary} />}
-            contentContainerStyle={{ paddingBottom: 8, gap: 12, flexGrow: users.length === 0 ? 1 : 0 }}
-            ListEmptyComponent={
-              <View style={{ backgroundColor: colors.surface, borderRadius: 18, padding: 16, borderWidth: 1, borderColor: colors.border }}>
-                <Text style={{ fontSize: 18, fontWeight: '700', color: colors.text }}>暂无用户</Text>
-                <Text style={{ marginTop: 8, fontSize: 14, lineHeight: 22, color: colors.muted }}>当前搜索条件下没有匹配结果，可以修改关键词后重试。</Text>
-              </View>
-            }
-            renderItem={({ item }) => (
-              <Pressable
-                onPress={() => {
-                  void queryClient.prefetchQuery({ queryKey: ['user', item.id], queryFn: () => getUser(item.id) });
-                  void queryClient.prefetchQuery({ queryKey: ['user-api-keys', item.id], queryFn: () => listUserApiKeys(item.id) });
-                  router.push(`/users/${item.id}`);
-                }}
-              >
-                <UserCard user={item} usage={usageByUserId.get(item.id)} />
-              </Pressable>
-            )}
-          />
-        )}
-      </View>
-    </SafeAreaView>
+      </Modal>
+    </ScreenShell>
   );
 }

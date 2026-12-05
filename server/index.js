@@ -55,17 +55,28 @@ function createProxy(env = process.env, upstreamFetch = fetch) {
       return res.sendStatus(403);
     if (!methods.includes(req.method)) return res.sendStatus(405);
     if (
-      req.method === 'PUT' &&
+      ['PUT', 'POST'].includes(req.method) &&
       (!req.is('application/json') || !req.body || Array.isArray(req.body))
     )
       return res.sendStatus(400);
+    if (
+      url.pathname === '/api/user/manage' &&
+      (!Number.isSafeInteger(req.body.id) ||
+        req.body.id < 1 ||
+        !['enable', 'disable'].includes(req.body.action) ||
+        (req.body.action === 'disable' &&
+          req.body.id === Number(req.get('new-api-user'))))
+    )
+      return res.sendStatus(403);
     try {
       const forwarded = Object.fromEntries(
         headers.filter((k) => req.get(k)).map((k) => [k, req.get(k)]),
       );
       const r = await upstreamFetch(url, {
         method: req.method,
-        body: req.method === 'PUT' ? JSON.stringify(req.body) : undefined,
+        body: ['PUT', 'POST'].includes(req.method)
+          ? JSON.stringify(req.body)
+          : undefined,
         headers: forwarded,
         redirect: 'error',
         signal: AbortSignal.timeout(15000),

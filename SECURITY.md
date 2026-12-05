@@ -1,35 +1,7 @@
-# Security Policy
+# 安全说明
 
-## Supported Versions
+发现问题时请通过此私有仓库的维护者私下联系，描述版本、影响和已脱敏的重现条件。不要公开真实凭证、兑换码或用户日志。
 
-This project is currently maintained on the `main` branch only.
+管理请求依赖 HTTPS、Bearer 系统访问令牌和 `New-Api-User`。客户端权限提示不替代服务端鉴权。原生凭证保存在 SecureStore；Web 仅使用内存。仅在受信设备和已授权站点使用。复制明文兑换码会进入系统剪贴板，交付后请妥善清理。
 
-| Version | Supported |
-| ------- | --------- |
-| main    | ✅        |
-
-## Reporting a Vulnerability
-
-If you discover a security issue, please report it privately first.
-
-Preferred channels:
-
-1. Open a private security advisory in GitHub (if enabled).
-2. If private advisory is not available, open an issue with minimal details and
-   request a private follow-up from maintainers.
-
-Please include:
-
-- A clear description of the vulnerability
-- Affected files/endpoints/flows
-- Reproduction steps or proof of concept
-- Potential impact
-- Suggested remediation (if available)
-
-## Response Expectations
-
-- Initial triage target: within 3 business days
-- Status update target: within 7 business days
-- Fix timeline depends on severity and release constraints
-
-We will coordinate disclosure timing after remediation is available.
+本地代理不是生产网关。禁止放宽上游白名单、启用重定向或公网监听。额度写入超时不自动重试；先核对后台流水和最新余额。如怀疑令牌泄露，请在站点侧立即吊销，并删除本机对应站点配置。

@@ -51,19 +51,6 @@ export default function RootLayout() {
                 headerShadowVisible: false,
               }}
             />
-            <Stack.Screen
-              name="users/create-user"
-              options={{
-                animation: 'slide_from_right',
-                presentation: 'card',
-                headerShown: true,
-                title: '添加用户',
-                headerBackTitle: '返回',
-                headerTintColor: colors.text,
-                headerStyle: { backgroundColor: colors.page },
-                headerShadowVisible: false,
-              }}
-            />
           </Stack>
         )}
       </QueryClientProvider>

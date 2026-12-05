@@ -32,7 +32,7 @@ export function customHeaders(input: unknown): Record<string, string> {
   return result;
 }
 type RequestOptions = {
-  method?: 'GET' | 'PUT' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   json?: Record<string, unknown>;
   skipAuth?: boolean;
   timeoutMs?: number;

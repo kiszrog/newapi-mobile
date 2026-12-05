@@ -1,8 +1,7 @@
 {
   "expo": {
-    "name": "KCNE 控制台",
-    "slug": "sub2api-mobile",
-    "owner": "ckken",
+    "name": "New API Admin Mobile",
+    "slug": "newapi-admin-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./icons/ios/AppIcon.appiconset/icon-1024.png",
@@ -15,14 +14,14 @@
     "ios": {
       "supportsTablet": true,
       "icon": "./icons/ios/AppIcon.appiconset/icon-1024.png",
-      "bundleIdentifier": "com.ppx.sub2apimobile",
+      "bundleIdentifier": "com.newapi.adminmobile",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "icon": "./icons/android/playstore-icon.png",
-      "package": "com.ppx.sub2apimobile",
+      "package": "com.newapi.adminmobile",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./icons/android/playstore-icon.png"
@@ -37,17 +36,11 @@
       "expo-secure-store"
     ],
     "extra": {
-      "router": {},
-      "eas": {
-        "projectId": "acaedd05-5a2a-4843-a648-e025c08ce7b3"
-      }
+      "router": {}
     },
     "runtimeVersion": {
       "policy": "appVersion"
     },
-    "updates": {
-      "url": "https://u.expo.dev/acaedd05-5a2a-4843-a648-e025c08ce7b3"
-    },
-    "scheme": "sub2apimobile"
+    "scheme": "newapiadminmobile"
   }
 }

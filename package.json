@@ -1,5 +1,5 @@
 {
-  "name": "sub2api-mobile",
+  "name": "newapi-admin-mobile",
   "version": "1.0.0",
   "main": "expo-router/entry",
   "scripts": {
@@ -16,7 +16,9 @@
     "eas:update:production": "eas update --branch production --message",
     "start:dev-client": "expo start --dev-client",
     "eas:build:development:android": "eas build -p android --profile development",
-    "eas:build:development:ios": "eas build -p ios --profile development"
+    "eas:build:development:ios": "eas build -p ios --profile development",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/phase1.cjs tests/phase2.cjs tests/phase3.cjs tests/phase4.cjs"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.1.1",
