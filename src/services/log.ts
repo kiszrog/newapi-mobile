@@ -66,15 +66,46 @@ export async function listLogs(
   if (f.endMs !== undefined) q.set('end_timestamp', String(seconds(f.endMs)));
   if (f.startMs !== undefined && f.endMs !== undefined && f.endMs < f.startMs)
     throw Error('时间范围无效');
-  const raw = await newApiRequest<unknown>(
-    s,
-    `/api/log/${q.has('keyword') ? 'search' : ''}?${q}`,
-  );
+  let raw: unknown;
+  let localKeyword = '';
+  try {
+    raw = await newApiRequest<unknown>(
+      s,
+      `/api/log/${q.has('keyword') ? 'search' : ''}?${q}`,
+    );
+  } catch (error) {
+    if (
+      !q.has('keyword') ||
+      !(error instanceof Error) ||
+      !error.message.startsWith('请求失败（HTTP 200）') ||
+      !/deprecated|废弃|弃用|已移除|no longer supported/i.test(error.message)
+    )
+      throw error;
+    localKeyword = f.keyword.trim().toLowerCase();
+    q.delete('keyword');
+    raw = await newApiRequest<unknown>(s, `/api/log/?${q}`);
+  }
   const { items, total } = normalizePagedResult<NewApiLog>(raw);
   return {
     ids: items.map((r) => r.id),
     total,
     items: items
+      .filter(
+        (r) =>
+          !localKeyword ||
+          [
+            r.content,
+            r.username,
+            r.token_name,
+            r.model_name,
+            r.channel_name,
+            r.channel,
+          ].some((value) =>
+            String(value ?? '')
+              .toLowerCase()
+              .includes(localKeyword),
+          ),
+      )
       .filter(
         (r) => f.type !== 'administrative' || r.type === 3 || r.type === 4,
       )

@@ -35,6 +35,45 @@ const site = {
     startMs: 1760000000123,
     endMs: 1760003600999,
   };
+test('deprecated keyword search filters one page and preserves raw IDs; forbidden requests do not fall back', async (t) => {
+  const paths = [];
+  const mock = t.mock.method(global, 'fetch', (url) => {
+    const u = new URL(url);
+    paths.push(u.pathname);
+    if (u.pathname.endsWith('search'))
+      return Response.json({ success: false, message: 'deprecated' });
+    assert.equal(u.searchParams.has('keyword'), false);
+    assert.equal(u.searchParams.get('channel'), '12');
+    return Response.json({
+      success: true,
+      data: {
+        total: 9,
+        items: [
+          { id: 1, content: 'No match' },
+          { id: 2, content: 'MATCH TARGET' },
+        ],
+      },
+    });
+  });
+  const p = await listLogs(site, { ...f, keyword: 'target' }, 1);
+  assert.deepEqual(p.ids, [1, 2]);
+  assert.deepEqual(
+    p.items.map((r) => r.id),
+    [2],
+  );
+  assert.equal(p.total, 9);
+  assert.deepEqual(paths, ['/api/log/search', '/api/log/']);
+  let calls = 0;
+  mock.mock.mockImplementation(() => {
+    calls++;
+    return Response.json(
+      { success: false, message: 'forbidden' },
+      { status: 403 },
+    );
+  });
+  await assert.rejects(listLogs(site, { ...f, keyword: 'target' }, 1));
+  assert.equal(calls, 1);
+});
 test('logs list/search: complete filters, escaping, seconds and both page bases', async (t) => {
   let url;
   t.mock.method(global, 'fetch', (u) => {
