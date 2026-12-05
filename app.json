@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "New API Admin Mobile",
-    "slug": "newapi-admin-mobile",
+    "name": "白羊API",
+    "slug": "baiyangapi",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./icons/ios/AppIcon.appiconset/icon-1024.png",
@@ -14,14 +14,14 @@
     "ios": {
       "supportsTablet": true,
       "icon": "./icons/ios/AppIcon.appiconset/icon-1024.png",
-      "bundleIdentifier": "com.newapi.adminmobile",
+      "bundleIdentifier": "com.baiyangapi.admin",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "icon": "./icons/android/playstore-icon.png",
-      "package": "com.newapi.adminmobile",
+      "package": "com.baiyangapi.admin",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./icons/android/playstore-icon.png"
@@ -41,6 +41,6 @@
     "runtimeVersion": {
       "policy": "appVersion"
     },
-    "scheme": "newapiadminmobile"
+    "scheme": "baiyangapi"
   }
 }

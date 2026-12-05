@@ -75,7 +75,7 @@ test('fresh GET before full PUT; three quota modes, retained fields, no password
         ['/api/user/', 'PUT'],
       ],
     );
-    const { password, ...safe } = user;
+    const { password: _omitted, ...safe } = user;
     a.deepEqual(JSON.parse(seq[1][2]), { ...safe, quota: next });
   }
 });
@@ -157,7 +157,7 @@ test('Phase 4 proxy matrix and forbidden writes never forwarded', async () => {
           'new-api-user': '1',
           'content-type': 'application/json',
         },
-        body: ['PUT', 'POST'].includes(m) ? JSON.stringify(data) : undefined,
+        ...(['PUT', 'POST'].includes(m) ? { body: JSON.stringify(data) } : {}),
       });
     for (const [p, ms] of [
       ['user/', ['GET', 'PUT']],

@@ -1,4 +1,4 @@
-# New API Admin Mobile
+# 白羊API
 
 面向 New API 管理员的 Expo 移动控制台。五个 Tab 覆盖概览、渠道、日志、用户与资产、站点设置。分组入口位于用户页页头，不占用 Tab。
 
@@ -7,6 +7,7 @@
 ```sh
 npm ci
 npm run typecheck
+npm run lint
 npm test
 npm start
 ```

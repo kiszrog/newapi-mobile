@@ -1,6 +1,6 @@
 # 自有 EAS 项目发布流程
 
-仓库不绑定上游 Expo 账号、项目 ID 或更新地址。`com.newapi.adminmobile` 是双端占位标识，不代表已取得商店使用权。
+仓库不绑定上游 Expo 账号、项目 ID 或更新地址。双端标识为 `com.baiyangapi.admin`，名称为白羊API。
 
 1. 确认自有 Expo 组织、Android 包名、iOS bundle ID、签名凭证和图标使用权。按实际发行身份调整 `app.json`。
 2. 使用 EAS CLI 登录后运行 `eas whoami` 核对账号，再在仓库根运行 `eas init` 创建或关联**自有**项目。用 `eas project:info` 核对组织和 project ID，审查生成的配置差异。
