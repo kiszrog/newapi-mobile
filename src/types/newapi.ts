@@ -1,7 +1,10 @@
 /**
  * 1. 多服务器配置模型
  */
+export type CurrencySymbol = '$' | '¥';
 export interface NewApiServerConfig {
+  currencySymbol?: CurrencySymbol;
+  preferredCurrencySymbol?: CurrencySymbol;
   id: string;
   name: string; // 站点名称，如 "主站"
   baseUrl: string; // 站点根地址（去除末尾 /），如 "https://api.example.com"
@@ -40,6 +43,8 @@ export interface PagedResult<T> {
  * 4. 站点状态 (/api/status)
  */
 export interface NewApiStatus {
+  currency_symbol?: string;
+  custom_currency_symbol?: string;
   version: string;
   start_time: number;
   system_name: string;
@@ -127,7 +132,7 @@ export interface LogViewModel extends NewApiLog {
   typeLabel: string;
   displayTime: string;
   amountUsd: number;
-  metadata: Record<string,unknown> | null;
+  metadata: Record<string, unknown> | null;
 }
 
 export interface NewApiLogStat {

@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { adminConfigState, switchSite } from '../../src/store/admin-config';
 import { getStatus } from '../../src/services/status';
 import { overview, channelHealth } from '../../src/services/overview';
-import { formatQuota } from '../../src/lib/quota';
+import { formatQuota, resolveCurrency } from '../../src/lib/quota';
 import { ScreenShell } from '../../src/components/screen-shell';
 import { StatCard } from '../../src/components/stat-card';
 import { BarChartCard } from '../../src/components/bar-chart-card';
@@ -34,7 +34,11 @@ function Dashboard({ site }: { site: NewApiServerConfig }) {
     queryFn: () => channelHealth(site),
   });
   const money = (n: number) =>
-    formatQuota(n, status.data?.quota_per_unit ?? site.quotaPerUnit);
+    formatQuota(
+      n,
+      status.data?.quota_per_unit ?? site.quotaPerUnit,
+      resolveCurrency(status.data, site.currencySymbol),
+    );
   const result = data.data;
   const counts = health.data;
   return (
@@ -72,7 +76,7 @@ function Dashboard({ site }: { site: NewApiServerConfig }) {
           <Text key={i}>{m}</Text>
         ))}
       <StatCard
-        label="区间总消耗 USD"
+        label="区间总消耗"
         value={result ? money(result.stat.quota) : '—'}
       />
       <StatCard

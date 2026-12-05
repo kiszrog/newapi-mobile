@@ -166,8 +166,8 @@ function Page({ s }: { s: NewApiServerConfig }) {
               · 请求 {r.request_count}
             </Text>
             <Text>
-              剩余 {formatQuota(r.quota, s.quotaPerUnit)} · 已用{' '}
-              {formatQuota(r.used_quota, s.quotaPerUnit)}
+              剩余 {formatQuota(r.quota, s.quotaPerUnit, s.currencySymbol)} ·
+              已用 {formatQuota(r.used_quota, s.quotaPerUnit, s.currencySymbol)}
             </Text>
             <Button
               title="用户详情"
@@ -183,7 +183,7 @@ function Page({ s }: { s: NewApiServerConfig }) {
           <ListCard
             key={r.id}
             title={r.name}
-            meta={`#${r.id} · ${formatQuota(r.quota, s.quotaPerUnit)}`}
+            meta={`#${r.id} · ${formatQuota(r.quota, s.quotaPerUnit, s.currencySymbol)}`}
             badge={statusName(r.status)}
           >
             <Button
@@ -245,7 +245,7 @@ function Page({ s }: { s: NewApiServerConfig }) {
                   <Text>新建兑换码</Text>
                   {[
                     [name, N, '名称'],
-                    [usd, A, '单码金额 USD'],
+                    [usd, A, `单码金额（${s.currencySymbol ?? '$'}）`],
                     [count, C, '数量（1–100）'],
                   ].map(([val, set, label]) => (
                     <TextInput

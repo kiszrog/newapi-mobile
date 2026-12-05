@@ -22,7 +22,7 @@ export async function getUser(s: NewApiServerConfig, id: number) {
 }
 export type Mode = 'add' | 'subtract' | 'set';
 export function rawAmount(input: string, unit?: number) {
-  if (!/^\d+(?:\.\d+)?$/.test(input.trim())) throw Error('请输入非负美元金额');
+  if (!/^\d+(?:\.\d+)?$/.test(input.trim())) throw Error('请输入非负金额');
   const n = usdToQuota(Number(input), unit);
   if (!Number.isSafeInteger(n) || (n === 0 && Number(input) > 0))
     throw Error('超出可表示的额度范围');

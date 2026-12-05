@@ -1,3 +1,4 @@
+import { formatAmount } from '../../src/lib/quota';
 import { useState } from 'react';
 import {
   Button,
@@ -205,8 +206,8 @@ function Feed({ site }: { site: NewApiServerConfig }) {
                 {i.username || '—'} · 渠道 #{i.channel} {i.channel_name || ''}
               </Text>
               <Text>
-                ${i.amountUsd.toFixed(6)} · P {i.prompt_tokens ?? 0} / C{' '}
-                {i.completion_tokens ?? 0}
+                {formatAmount(i.amountUsd, site.currencySymbol, 6)} · P{' '}
+                {i.prompt_tokens ?? 0} / C {i.completion_tokens ?? 0}
               </Text>
               <Text>
                 耗时 {i.use_time ?? '—'} · {i.is_stream ? '流式' : '非流式'}

@@ -17,6 +17,25 @@ const { verifySite } = require('../src/services/status.ts'),
   { channelHealth, overview } = require('../src/services/overview.ts'),
   { newApiRequest } = require('../src/lib/newApiClient.ts'),
   { createProxy } = require('../server/index');
+test('server currency precedence, manual fallback, precision and page defaults', () => {
+  const {
+    resolveCurrency,
+    formatQuota,
+    formatAmount,
+  } = require('../src/lib/quota.ts');
+  const { buildPageParams } = require('../src/lib/pagination.ts');
+  assert.equal(resolveCurrency({ custom_currency_symbol: '¥' }, '$'), '¥');
+  assert.equal(
+    resolveCurrency({ currency_symbol: '$', custom_currency_symbol: '¥' }, '¥'),
+    '$',
+  );
+  assert.equal(resolveCurrency({ currency_symbol: '€' }, '¥'), '¥');
+  assert.equal(resolveCurrency(), '$');
+  assert.equal(formatQuota(123, 100, '¥'), '¥1.23');
+  assert.equal(formatAmount(0.012345, '$', 6), '$0.012345');
+  assert.equal(buildPageParams(1, 50), 'p=1&page_size=50');
+  assert.equal(buildPageParams(1, 50, 0), 'p=0&page_size=50');
+});
 const site = {
   id: 'a',
   baseUrl: 'https://a.example',

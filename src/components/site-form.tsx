@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, Text, TextInput, View } from 'react-native';
 import { customHeaders, siteOrigin } from '../lib/newApiClient';
-import { DEFAULT_QUOTA_PER_UNIT } from '../lib/quota';
+import { DEFAULT_QUOTA_PER_UNIT, resolveCurrency } from '../lib/quota';
 import { verifySite } from '../services/status';
 import { saveSite } from '../store/admin-config';
 import type { NewApiServerConfig } from '../types/newapi';
@@ -18,6 +18,9 @@ export function SiteForm({
     [token, T] = useState(site?.accessToken ?? ''),
     [headers, H] = useState(JSON.stringify(site?.customHeaders ?? {})),
     [open, O] = useState(false),
+    [preferred, choose] = useState(
+      site?.preferredCurrencySymbol ?? site?.currencySymbol ?? '$',
+    ),
     [base, B] = useState<0 | 1>(site?.pageIndexBase ?? 1),
     [busy, Q] = useState(false),
     [msg, M] = useState('');
@@ -50,13 +53,16 @@ export function SiteForm({
       };
       const { status, user } = await verifySite(s);
       const unit = status.quota_per_unit || DEFAULT_QUOTA_PER_UNIT;
+      const symbol = resolveCurrency(status, preferred);
       M(
-        `连接成功 · ${status.version} · role ${user.role} · quota_per_unit ${unit}`,
+        `连接成功 · ${status.version} · role ${user.role} · quota_per_unit ${unit} · ${symbol}`,
       );
       if (save) {
         await saveSite({
           ...s,
           quotaPerUnit: unit,
+          currencySymbol: symbol,
+          preferredCurrencySymbol: preferred,
           serverVersion: status.version,
           displayInCurrency: status.display_in_currency,
         });
@@ -109,6 +115,11 @@ export function SiteForm({
         disabled={busy}
         title={`分页起始页：${base}`}
         onPress={() => B(base === 1 ? 0 : 1)}
+      />
+      <Button
+        disabled={busy}
+        title={`备用货币符号：${preferred}（站点返回值优先）`}
+        onPress={() => choose(preferred === '$' ? '¥' : '$')}
       />
       <Text accessibilityLiveRegion="polite">{msg}</Text>
       <Button disabled={busy} title="测试连接" onPress={() => test(false)} />

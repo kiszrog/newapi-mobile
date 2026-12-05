@@ -1,3 +1,4 @@
+import { formatAmount } from '../lib/quota';
 import { useState } from 'react';
 import { Button, Text, TextInput, View, Modal, ScrollView } from 'react-native';
 import { useSnapshot } from 'valtio';
@@ -156,7 +157,8 @@ function ChannelList({ site }: { site: NewApiServerConfig }) {
             ms
           </Text>
           <Text>
-            已用 ${c.usedUsd.toFixed(2)} · 上游余额 {c.balance}
+            已用 {formatAmount(c.usedUsd, site.currencySymbol)} · 上游余额{' '}
+            {c.balance}
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
             <Button

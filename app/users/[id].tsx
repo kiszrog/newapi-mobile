@@ -75,7 +75,8 @@ function Detail({ s, id }: { s: NewApiServerConfig; id: number }) {
             {u.username} · {u.group} · {u.status === 1 ? '已启用' : '已禁用'}
           </Text>
           <Text>
-            剩余额度 {formatQuota(u.quota, s.quotaPerUnit)}（{u.quota} quota）
+            剩余额度 {formatQuota(u.quota, s.quotaPerUnit, s.currencySymbol)}（
+            {u.quota} quota）
           </Text>
           <Button
             disabled={w.isPending || (u.status === 1 && id === s.userId)}
@@ -109,8 +110,8 @@ function Detail({ s, id }: { s: NewApiServerConfig; id: number }) {
             />
           ))}
           <TextInput
-            accessibilityLabel="美元金额"
-            placeholder="美元金额"
+            accessibilityLabel={`金额（${s.currencySymbol ?? '$'}）`}
+            placeholder={`金额（${s.currencySymbol ?? '$'}）`}
             keyboardType="decimal-pad"
             editable={!w.isPending}
             value={usd}
@@ -118,7 +119,7 @@ function Detail({ s, id }: { s: NewApiServerConfig; id: number }) {
           />
           <Text>
             {calc
-              ? `输入 ${calc.raw} quota；预计余额 ${calc.next} quota（${formatQuota(calc.next, s.quotaPerUnit)}）`
+              ? `输入 ${calc.raw} quota；预计余额 ${calc.next} quota（${formatQuota(calc.next, s.quotaPerUnit, s.currencySymbol)}）`
               : err}
           </Text>
           <Button
