@@ -18,20 +18,29 @@ export interface GroupEdit {
   remove?: boolean;
   create?: boolean;
 }
-export function groupValues(o: Map<string, string>) {
+export function groupValues(o: Map<string, string>, strict = false) {
   function read(k: string) {
-    if (!o.has(k)) throw Error(`缺少选项 ${k}`);
-    return JSON.parse(o.get(k)!);
+    const fallback = k === 'AutoGroups' ? [] : {};
+    const raw = o.get(k)?.trim();
+    if (!raw || raw === 'null') return fallback;
+    try {
+      const v = JSON.parse(raw);
+      if (
+        k === 'AutoGroups'
+          ? Array.isArray(v) && v.every((x) => typeof x === 'string')
+          : v && typeof v === 'object' && !Array.isArray(v)
+      )
+        return v;
+    } catch {
+      /* handled below */
+    }
+    if (strict) throw Error(`选项 ${k} 格式异常，未修改`);
+    return fallback;
   }
   function map<T>(k: string): Record<string, T> {
-    const v = read(k);
-    if (!v || typeof v !== 'object' || Array.isArray(v))
-      throw Error('分组结构异常');
-    return Object.assign(Object.create(null), v);
+    return Object.assign(Object.create(null), read(k));
   }
-  const auto: unknown = read('AutoGroups');
-  if (!Array.isArray(auto) || !auto.every((x) => typeof x === 'string'))
-    throw Error('自动分组结构异常');
+  const auto = read('AutoGroups');
   return {
     GroupRatio: map<number>('GroupRatio'),
     TopupGroupRatio: map<number>('TopupGroupRatio'),
@@ -41,7 +50,7 @@ export function groupValues(o: Map<string, string>) {
 }
 export async function changeGroup(s: NewApiServerConfig, e: GroupEdit) {
   const o = await options(s),
-    v = groupValues(o),
+    v = groupValues(o, true),
     n = e.name.trim();
   if (
     !n ||

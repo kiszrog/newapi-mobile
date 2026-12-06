@@ -98,5 +98,5 @@ export async function recentErrors(
     );
     counts.set(tag, (counts.get(tag) ?? 0) + 1);
   }
-  return { counts: [...counts], recent: items.slice(0, 5) };
+  return { items, counts: [...counts], recent: items.slice(0, 5) };
 }

@@ -81,12 +81,14 @@ export async function newApiRequest<T>(
       cache: 'no-store',
     });
     const text = await res.text();
+    const endpoint = path.split('?')[0];
+    if (!text.trim()) throw Error(`空响应（HTTP ${res.status}，${endpoint}）`);
     let body: NewApiEnvelope<T>;
     try {
       body = JSON.parse(text);
     } catch {
       throw Error(
-        `站点返回非 JSON（HTTP ${res.status}），请检查地址与 WAF 放行头`,
+        `站点返回非 JSON（HTTP ${res.status}，${endpoint}），请检查地址与 WAF 放行头`,
       );
     }
     if (!res.ok || body?.success !== true)

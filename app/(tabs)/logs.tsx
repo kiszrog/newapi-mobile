@@ -191,13 +191,30 @@ function Feed({ site }: { site: NewApiServerConfig }) {
               <Text>
                 {i.username || '—'} · 渠道 #{i.channel} {i.channel_name || ''}
               </Text>
-              <Text>
-                {formatAmount(i.amountUsd, site.currencySymbol, 6)} · P{' '}
-                {i.prompt_tokens ?? 0} / C {i.completion_tokens ?? 0}
-              </Text>
-              <Text>
-                耗时 {i.use_time ?? '—'} · {i.is_stream ? '流式' : '非流式'}
-              </Text>
+              {i.topup ? (
+                <>
+                  <Text style={{ fontWeight: 'bold', fontSize: 18 }}>
+                    {i.topup.credit === null
+                      ? '未记录到账额度'
+                      : formatAmount(i.topup.credit, site.currencySymbol, 6)}
+                  </Text>
+                  <Text>
+                    {i.topup.description}
+                    {i.topup.paid !== null ? ` · 实付 ${i.topup.paid}` : ''}
+                  </Text>
+                </>
+              ) : (
+                <>
+                  {' '}
+                  <Text>
+                    {formatAmount(i.amountUsd, site.currencySymbol, 6)} · P{' '}
+                    {i.prompt_tokens ?? 0} / C {i.completion_tokens ?? 0}
+                  </Text>
+                  <Text>
+                    耗时 {i.use_time ?? '—'} · {i.is_stream ? '流式' : '非流式'}
+                  </Text>
+                </>
+              )}
             </SectionCard>
           </Pressable>
         )}

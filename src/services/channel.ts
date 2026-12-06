@@ -80,8 +80,41 @@ export async function testChannel(
   );
   return { message: result.message || '测活成功', seconds: result.time };
 }
-export const refreshBalance = (s: NewApiServerConfig, id: number) =>
-  newApiRequest<number>(s, `/api/channel/update_balance/${numericId(id)}`);
+export function unpackBalance(e: {
+  balance?: unknown;
+  data?: unknown;
+  raw_response?: unknown;
+}) {
+  const v =
+    e.balance ??
+    (typeof e.data === 'object' && e.data !== null && 'balance' in e.data
+      ? e.data.balance
+      : e.data);
+  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  throw Error(
+    e.raw_response
+      ? '上游返回了自定义原文，没有标准数值余额'
+      : '响应缺少有效余额',
+  );
+}
+export async function refreshBalance(s: NewApiServerConfig, id: number) {
+  try {
+    return unpackBalance(
+      await newApiRequest(s, `/api/channel/update_balance/${numericId(id)}`, {
+        returnEnvelope: true,
+      }),
+    );
+  } catch (e) {
+    const msg = (e as Error).message;
+    if (
+      /404|not implemented|not support|不支持|未实现|does not report/i.test(msg)
+    )
+      throw Error(
+        '此渠道类型或上游不提供兼容的余额接口；多密钥渠道也可能不支持查询。',
+      );
+    throw e;
+  }
+}
 export const deleteChannel = (s: NewApiServerConfig, id: number) =>
   newApiRequest(s, `/api/channel/${numericId(id)}`, { method: 'DELETE' });
 import { channelTypes } from './channel-types';

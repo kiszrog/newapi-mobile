@@ -222,3 +222,93 @@ test('proxy matrix only grants listed methods', () => {
   assert.ok(!methodsFor('/api/notice').includes('PUT'));
   assert.equal(methodsFor('/api/channel/fetch_models/0'), undefined);
 });
+test('balance envelope: zero, legacy forms and missing numeric value', () => {
+  for (const [e, v] of [
+    [{ balance: 0, data: 8 }, 0],
+    [{ balance: 1.2345 }, 1.2345],
+    [{ data: 2 }, 2],
+    [{ data: { balance: -1 } }, -1],
+  ])
+    assert.equal(ch.unpackBalance(e), v);
+  assert.throws(() => ch.unpackBalance({ raw_response: 'fixture' }));
+});
+test('blank/missing/null group options are independent; malformed options are never overwritten', () => {
+  for (const v of ['', null, '   ', 'null']) {
+    const x = g.groupValues(
+      new Map([
+        ['GroupRatio', '{"default":2}'],
+        ['AutoGroups', v],
+      ]),
+    );
+    assert.equal(x.GroupRatio.default, 2);
+    assert.deepEqual(x.AutoGroups, []);
+  }
+  const o = new Map([
+    ['TopupGroupRatio', '{'],
+    ['GroupRatio', '{"default":1}'],
+  ]);
+  assert.equal(g.groupValues(o).GroupRatio.default, 1);
+  assert.throws(() => g.groupValues(o, true));
+});
+test('error bucket drilldown by category and HTTP code', () => {
+  const { groupErrors } = require('../src/services/live-log.ts');
+  const rows = [
+    'HTTP 429',
+    'request timed out',
+    'HTTP 503',
+    'HTTP 401',
+    'insufficient quota',
+    'HTTP 400',
+    'unexpected',
+  ].map((content, id) => ({ content, id, metadata: {} }));
+  assert.deepEqual(
+    groupErrors(rows, 'category').map((x) => x[0]),
+    [
+      '限流',
+      '超时',
+      '上游 5xx',
+      '鉴权异常',
+      '额度不足',
+      '请求/模型错误',
+      '其他失败',
+    ],
+  );
+  assert.deepEqual(
+    groupErrors(rows, 'code')
+      .find(([k]) => k === '无状态码')[1]
+      .map((r) => r.id),
+    [1, 4, 6],
+  );
+});
+test('topup: quota precedes text, redemption, audit delta, payment, missing', () => {
+  const { topupInfo } = require('../src/services/live-log.ts');
+  const p = (quota, content, m) => topupInfo({ quota, content }, m, 100);
+  assert.equal(p(200, 'Topped up ¥9.99', {}).credit, 2);
+  assert.equal(
+    p(0, 'Topped up ¥9.99 with a redemption code, code ID 77', {}).credit,
+    9.99,
+  );
+  assert.equal(
+    p(0, '', { op: { params: { from: 500, to: 350 } } }).credit,
+    -1.5,
+  );
+  assert.deepEqual(
+    p(0, '', {
+      content_parts: [{ params: { quota: '¥2.40', amount: '1.50' } }],
+    }),
+    { credit: 2.4, paid: 1.5, description: '充值记录' },
+  );
+  assert.equal(p(0, 'payment amount: 3.20', {}).paid, 3.2);
+  assert.equal(p(0, 'code ID 77', {}).credit, null);
+});
+test('announcement local date and Chinese badge tones', () => {
+  const { formatDisplayTime } = require('../src/lib/formatters.ts');
+  assert.equal(
+    formatDisplayTime(new Date(2026, 10, 10, 1, 58).toISOString()),
+    '2026-11-10 01:58',
+  );
+  assert.deepEqual(
+    n.kinds.map((k) => n.noticeBadge(k).label),
+    ['常规', '进行中', '成功', '警告', '异常'],
+  );
+});

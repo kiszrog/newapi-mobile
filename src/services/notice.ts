@@ -31,20 +31,13 @@ export async function publicNotices(s: Site) {
 }
 export async function adminNotices(s: Site) {
   const m = await options(s);
-  for (const k of [
-    'Notice',
-    'console_setting.announcements',
-    'console_setting.announcements_enabled',
-  ])
-    if (!m.has(k)) throw Error('公告配置不完整');
-  const items: Announcement[] = JSON.parse(
-    m.get('console_setting.announcements') || '[]',
-  );
+  const raw = m.get('console_setting.announcements')?.trim();
+  const items: Announcement[] = !raw || raw === 'null' ? [] : JSON.parse(raw);
   if (!Array.isArray(items)) throw Error('公告列表格式异常');
   return {
     items,
     enabled: m.get('console_setting.announcements_enabled') === 'true',
-    system: m.get('Notice')!,
+    system: m.get('Notice') ?? '',
   };
 }
 export async function saveNotices(
@@ -76,4 +69,17 @@ export async function saveNotices(
       field === 'items' ? JSON.stringify(draft.items) : String(draft[field]),
     );
   }
+}
+export function noticeBadge(t: Announcement['type']) {
+  return (
+    (
+      {
+        default: { label: '常规', tone: 'muted' },
+        ongoing: { label: '进行中', tone: 'info' },
+        success: { label: '成功', tone: 'success' },
+        warning: { label: '警告', tone: 'warning' },
+        error: { label: '异常', tone: 'danger' },
+      } as const
+    )[t] ?? { label: '未知', tone: 'muted' }
+  );
 }

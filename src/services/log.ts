@@ -1,3 +1,4 @@
+import { topupInfo } from './live-log';
 import { newApiRequest } from '../lib/newApiClient';
 import {
   buildPageParams,
@@ -41,6 +42,7 @@ export function adaptLog(row: NewApiLog, unit?: number): LogViewModel {
     displayTime: formatUnixSeconds(row.created_at),
     amountUsd: quotaToUsd(row.quota ?? 0, unit),
     metadata,
+    topup: row.type === 1 ? topupInfo(row, metadata, unit) : undefined,
   };
 }
 export async function listLogs(

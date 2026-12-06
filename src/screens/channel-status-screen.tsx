@@ -1,3 +1,4 @@
+import { formatUnixSeconds } from '../lib/formatters';
 import { CategoryTools, ChannelTools } from '../components/station-tools';
 import {
   channelCategoryState,
@@ -217,7 +218,9 @@ function ChannelList({ site }: { site: NewApiServerConfig }) {
             </Text>
             <Text>
               已用 {formatAmount(c.usedUsd, site.currencySymbol)} · 上游余额{' '}
-              {c.balance}
+              {c.balance_updated_time > 0 && Number.isFinite(c.balance)
+                ? `${c.balance.toFixed(4)} · ${formatUnixSeconds(c.balance_updated_time)}`
+                : '尚无余额查询记录'}
             </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               <AppButton

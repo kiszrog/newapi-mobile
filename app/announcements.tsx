@@ -1,3 +1,5 @@
+import { noticeBadge } from '../src/services/notice';
+import { formatDisplayTime } from '../src/lib/formatters';
 import { useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useSite, useRoot, MarkdownPreview } from '@/src/components/root-tools';
@@ -94,8 +96,9 @@ function Editor({
         {draft.items.map((a) => (
           <SectionCard
             key={a.id}
-            title={a.type}
-            meta={a.publishDate}
+            badge={noticeBadge(a.type).label}
+            badgeTone={noticeBadge(a.type).tone}
+            meta={formatDisplayTime(a.publishDate)}
             onPress={
               root
                 ? () => {

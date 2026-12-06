@@ -129,6 +129,7 @@ export interface NewApiLog {
 }
 
 export interface LogViewModel extends NewApiLog {
+  topup?: { credit: number | null; paid: number | null; description: string };
   typeLabel: string;
   displayTime: string;
   amountUsd: number;
