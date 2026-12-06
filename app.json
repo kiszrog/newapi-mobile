@@ -36,11 +36,15 @@
       "expo-secure-store"
     ],
     "extra": {
-      "router": {}
+      "router": {},
+      "eas": {
+        "projectId": "65149abc-eaa9-488b-8c6e-d25e20b2dc70"
+      }
     },
     "runtimeVersion": {
       "policy": "appVersion"
     },
-    "scheme": "baiyangapi"
+    "scheme": "baiyangapi",
+    "owner": "kazrog"
   }
 }
