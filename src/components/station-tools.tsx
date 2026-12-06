@@ -1,3 +1,4 @@
+import { View } from 'react-native';
 import { useState } from 'react';
 import { useSnapshot } from 'valtio';
 import * as Clipboard from 'expo-clipboard';
@@ -226,22 +227,34 @@ export function ChannelTools({ s, c }: { s: Site; c?: Channel }) {
   }
   return (
     <>
-      <AppButton title={c ? '编辑渠道' : '添加渠道'} onPress={edit} />
-      {c && (
-        <>
-          <AppButton
-            title={`模型列表 (${c.modelList.length}) ›`}
-            onPress={() => {
-              M('');
-              Q('');
-              U([]);
-              S(c.modelList);
-              P('models');
-            }}
-          />
-          <AppButton title="指派本地分类" onPress={() => P('assign')} />
-        </>
-      )}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {' '}
+        <AppButton
+          size="sm"
+          title={c ? '编辑渠道' : '添加渠道'}
+          onPress={edit}
+        />
+        {c && (
+          <>
+            <AppButton
+              size="sm"
+              title={`模型列表 (${c.modelList.length}) ›`}
+              onPress={() => {
+                M('');
+                Q('');
+                U([]);
+                S(c.modelList);
+                P('models');
+              }}
+            />
+            <AppButton
+              size="sm"
+              title="指派本地分类"
+              onPress={() => P('assign')}
+            />
+          </>
+        )}
+      </View>{' '}
       <BottomSheetModal
         visible={!!panel}
         dismissible={!w.isPending}

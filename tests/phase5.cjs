@@ -53,13 +53,16 @@ test('1H shared range, errors, aggregate and drill-down', async (t) => {
     assert.equal(u.searchParams.get('type'), '5');
     return {
       items: [
-        { id: 1, type: 5, content: 'upstream 502' },
+        { id: 1, type: 5, content: 'status_code=502' },
         { id: 2, type: 5, other: '{"status_code":502}' },
       ],
     };
   });
   await overview(site, 1 / 24, end);
-  assert.deepEqual((await recentErrors(site, 1, end)).counts, [['502', 2]]);
+  assert.deepEqual(
+    (await recentErrors(site, 1, end)).byCode.map(([k, r]) => [k, r.length]),
+    [['502', 2]],
+  );
   assert.deepEqual(errorRoute(1, end).params, {
     type: '5',
     hours: '1',
@@ -221,4 +224,153 @@ test('proxy matrix only grants listed methods', () => {
     assert.ok(methodsFor(p).includes(m));
   assert.ok(!methodsFor('/api/notice').includes('PUT'));
   assert.equal(methodsFor('/api/channel/fetch_models/0'), undefined);
+});
+test('balance envelope: zero, legacy forms and missing numeric value', () => {
+  for (const [e, v] of [
+    [{ balance: 0, data: 8 }, 0],
+    [{ balance: 1.2345 }, 1.2345],
+    [{ data: 2 }, 2],
+    [{ data: { balance: -1 } }, -1],
+  ])
+    assert.equal(ch.unpackBalance(e).value, v);
+  assert.deepEqual(ch.unpackBalance({ raw_response: 'fixture' }), {
+    kind: 'raw',
+    text: 'fixture',
+  });
+});
+test('blank/missing/null group options are independent; malformed options are never overwritten', () => {
+  for (const v of ['', null, '   ', 'null']) {
+    const x = g.groupValues(
+      new Map([
+        ['GroupRatio', '{"default":2}'],
+        ['AutoGroups', v],
+      ]),
+    );
+    assert.equal(x.GroupRatio.default, 2);
+    assert.deepEqual(x.AutoGroups, []);
+  }
+  const o = new Map([
+    ['TopupGroupRatio', '{'],
+    ['GroupRatio', '{"default":1}'],
+  ]);
+  assert.equal(g.groupValues(o).GroupRatio.default, 1);
+  assert.throws(() => g.groupValues(o, true));
+});
+test('error bucket drilldown by category and HTTP code', () => {
+  const { groupErrors } = require('../src/services/live-log.ts');
+  const rows = [
+    'HTTP 429',
+    'request timed out',
+    'HTTP 503',
+    'HTTP 401',
+    'insufficient quota',
+    'HTTP 400',
+    'unexpected',
+  ].map((content, id) => ({ content, id, metadata: {} }));
+  assert.deepEqual(
+    groupErrors(rows, 'category').map((x) => x[0]),
+    [
+      '限流',
+      '超时',
+      '上游 5xx',
+      '访问受限/鉴权',
+      '额度不足',
+      '请求/模型错误',
+      '其他失败',
+    ],
+  );
+  assert.deepEqual(
+    groupErrors(rows, 'code')
+      .find(([k]) => k === '无状态码')[1]
+      .map((r) => r.id),
+    [1, 4, 6],
+  );
+});
+test('topup: quota precedes text, redemption, audit delta, payment, missing', () => {
+  const { topupInfo } = require('../src/services/live-log.ts');
+  const p = (quota, content, m) => topupInfo({ quota, content }, m, 100);
+  assert.equal(p(200, 'Topped up ¥9.99', {}).credit, 2);
+  assert.equal(
+    p(0, 'Topped up ¥9.99 with a redemption code, code ID 77', {}).credit,
+    9.99,
+  );
+  assert.equal(
+    p(0, '', { op: { params: { from: 500, to: 350 } } }).credit,
+    -1.5,
+  );
+  assert.deepEqual(
+    p(0, '', {
+      content_parts: [{ params: { quota: '¥2.40', amount: '1.50' } }],
+    }),
+    { credit: 2.4, paid: 1.5, description: '充值记录' },
+  );
+  assert.equal(p(0, 'payment amount: 3.20', {}).paid, 3.2);
+  assert.equal(p(0, 'code ID 77', {}).credit, null);
+});
+test('announcement local date and Chinese badge tones', () => {
+  const { formatDisplayTime } = require('../src/lib/formatters.ts');
+  assert.equal(
+    formatDisplayTime(new Date(2026, 10, 10, 1, 58).toISOString()),
+    '2026-11-10 01:58',
+  );
+  assert.deepEqual(
+    n.kinds.map((k) => n.noticeBadge(k).label),
+    ['常规', '进行中', '成功', '警告', '异常'],
+  );
+});
+test('balance labels and translated upstream 404', async (t) => {
+  assert.equal(
+    ch.balanceText({ balance: 0, balance_updated_time: 0 }),
+    '未查询',
+  );
+  assert.equal(ch.balanceText({ balance: 0, balance_updated_time: 1 }), '0');
+  assert.equal(
+    ch.balanceText({
+      balance: 1.234567,
+      balance_updated_time: 0,
+      balance_detail: { unit: 'points' },
+    }),
+    '1.234567 points',
+  );
+  t.mock.method(global, 'fetch', () =>
+    Response.json({ success: false, message: 'status code: 404' }),
+  );
+  await assert.rejects(ch.refreshBalance(site, 2), /上游未提供兼容的余额接口/);
+});
+test('same code multiple categories, metadata precedence, no guessing numeric IDs', () => {
+  const {
+    groupErrors,
+    errorDimensions,
+  } = require('../src/services/live-log.ts');
+  const a = {
+      content: 'status_code=503, No available accounts',
+      metadata: { status_code: 403 },
+    },
+    b = { content: 'insufficient quota', metadata: { status_code: 403 } },
+    d = { content: 'order 503', metadata: {} };
+  assert.deepEqual(errorDimensions(a), {
+    code: '403',
+    category: '无可用账号/渠道',
+  });
+  assert.equal(errorDimensions(d).code, '无状态码');
+  const g = groupErrors([a, b], 'code');
+  assert.equal(g[0][1][1], b);
+  assert.equal(groupErrors([a, b], 'category').length, 2);
+});
+test('online and subscription amounts stay separate; positive audit delta', () => {
+  const { topupInfo } = require('../src/services/live-log.ts');
+  const p = (content, m) => topupInfo({ content, quota: 0 }, m, 100);
+  assert.equal(p('', { op: { params: { from: 100, to: 260 } } }).credit, 1.6);
+  const pay = p('Online top-up succeeded', {
+    content_parts: [{ params: { quota: 250, amount: '2.00' } }],
+  });
+  assert.equal(pay.credit, 2.5);
+  assert.equal(pay.paid, 2);
+  const sub = p('Subscription purchased with balance', {
+    content_parts: [{ params: { quota: '¥2', amount: '3.50' } }],
+  });
+  assert.equal(sub.description, '订阅记录');
+  assert.equal(sub.credit, null);
+  assert.equal(sub.paid, 3.5);
+  assert.equal(p('兑换码 ID 503', {}).credit, null);
 });

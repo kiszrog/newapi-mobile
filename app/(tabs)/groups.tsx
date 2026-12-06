@@ -94,6 +94,11 @@ function Page({ s }: { s: Site }) {
       subtitle={`总分组数 ${names.length} · 用户可选 ${v ? Object.keys(v.UserUsableGroups).length : '—'}`}
     >
       {root.data === false && <Text>只读：修改分组需要 Root 权限。</Text>}
+      {!!v?.invalidKeys.length && (
+        <AlertBanner
+          message={`选项格式异常：${v.invalidKeys.join('、')}。已保留其他分组数据，保存前须修复。`}
+        />
+      )}
       {[root.error, list.error, q.error].map(
         (e, i) => e && <AlertBanner key={i} message={e.message} />,
       )}

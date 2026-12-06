@@ -1,3 +1,4 @@
+import { groupErrors } from './live-log';
 import { newApiRequest } from '../lib/newApiClient';
 import {
   buildPageParams,
@@ -87,16 +88,9 @@ export async function recentErrors(
     },
     1,
   );
-  const counts = new Map<string, number>();
-  for (const i of items) {
-    const m = i.metadata ?? {};
-    const tag = String(
-      m.status_code ??
-        m.error_type ??
-        i.content?.match(/\b[45]\d{2}\b/)?.[0] ??
-        '其他错误',
-    );
-    counts.set(tag, (counts.get(tag) ?? 0) + 1);
-  }
-  return { counts: [...counts], recent: items.slice(0, 5) };
+  return {
+    byCode: groupErrors(items, 'code'),
+    byCategory: groupErrors(items, 'category'),
+    recent: items.slice(0, 5),
+  };
 }

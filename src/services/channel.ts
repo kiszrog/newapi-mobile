@@ -80,8 +80,67 @@ export async function testChannel(
   );
   return { message: result.message || '测活成功', seconds: result.time };
 }
-export const refreshBalance = (s: NewApiServerConfig, id: number) =>
-  newApiRequest<number>(s, `/api/channel/update_balance/${numericId(id)}`);
+type Detail = {
+  unit?: string;
+  currency?: string;
+  balance_result?: { unit?: string; currency?: string };
+};
+export function balanceText(c: {
+  balance: number;
+  balance_updated_time: number;
+  balance_detail?: Detail | null;
+}) {
+  if (c.balance === 0 && c.balance_updated_time === 0) return '未查询';
+  if (!Number.isFinite(c.balance)) return '未记录';
+  return valueText(c.balance, c.balance_detail);
+}
+function valueText(n: number, d?: Detail | null) {
+  const u =
+    d?.unit ??
+    d?.currency ??
+    d?.balance_result?.unit ??
+    d?.balance_result?.currency;
+  return String(n) + (typeof u === 'string' && u.trim() ? ' ' + u.trim() : '');
+}
+export function unpackBalance(e: {
+  balance?: unknown;
+  balance_detail?: Detail | null;
+  data?: unknown;
+  raw_response?: unknown;
+}) {
+  if (typeof e.raw_response === 'string' && e.raw_response.trim())
+    return { kind: 'raw' as const, text: e.raw_response };
+  const legacy = e.data as {
+    balance?: unknown;
+    balance_detail?: Detail;
+  } | null;
+  const v = e.balance ?? legacy?.balance ?? e.data;
+  if (typeof v !== 'number' || !Number.isFinite(v))
+    throw Error('响应缺少有效余额');
+  return {
+    kind: 'balance' as const,
+    value: v,
+    text: valueText(v, e.balance_detail ?? legacy?.balance_detail),
+  };
+}
+export async function refreshBalance(s: NewApiServerConfig, id: number) {
+  try {
+    return unpackBalance(
+      await newApiRequest(s, `/api/channel/update_balance/${numericId(id)}`, {
+        returnEnvelope: true,
+      }),
+    );
+  } catch (e) {
+    const msg = (e as Error).message;
+    if (/multi-key channels do not support/i.test(msg))
+      throw Error('多密钥渠道不支持余额查询');
+    if (/status code:\s*404|HTTP 404/i.test(msg))
+      throw Error('上游未提供兼容的余额接口（404），这不表示余额为零');
+    if (/not implemented yet|does not report|未实现/i.test(msg))
+      throw Error('该渠道类型尚不支持查询余额');
+    throw e;
+  }
+}
 export const deleteChannel = (s: NewApiServerConfig, id: number) =>
   newApiRequest(s, `/api/channel/${numericId(id)}`, { method: 'DELETE' });
 import { channelTypes } from './channel-types';

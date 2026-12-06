@@ -82,6 +82,11 @@ export interface NewApiChannel {
   priority?: number;
   auto_ban?: number;
   balance: number; // 上游余额（通常已是美元或上游货币单位）
+  balance_detail?: {
+    unit?: string;
+    currency?: string;
+    balance_result?: { unit?: string; currency?: string };
+  } | null;
   balance_updated_time: number;
   tag?: string;
   remark?: string;
@@ -129,6 +134,7 @@ export interface NewApiLog {
 }
 
 export interface LogViewModel extends NewApiLog {
+  topup?: { credit: number | null; paid: number | null; description: string };
   typeLabel: string;
   displayTime: string;
   amountUsd: number;

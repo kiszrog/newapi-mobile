@@ -36,6 +36,7 @@ import {
   testChannel,
   setChannelStatus,
   refreshBalance,
+  balanceText,
   deleteChannel,
 } from '../services/channel';
 import type { ChannelViewModel, NewApiServerConfig } from '../types/newapi';
@@ -81,6 +82,7 @@ function ChannelList({ site }: { site: NewApiServerConfig }) {
       list.data?.pages.flatMap((p) => p.items.map((c) => [c.id, c] as const)),
     ).values(),
   ];
+  const [rawBalance, setRawBalance] = useState('');
   const action = useMutation({
     mutationFn: async ({
       kind,
@@ -94,8 +96,14 @@ function ChannelList({ site }: { site: NewApiServerConfig }) {
           const r = await testChannel(site, c.id, model);
           return `${c.name}：${r.message}${r.seconds === undefined ? '' : `（${r.seconds} 秒）`}`;
         }
-        case 'balance':
-          return `${c.name}：余额 ${await refreshBalance(site, c.id)}`;
+        case 'balance': {
+          const b = await refreshBalance(site, c.id);
+          if (b.kind === 'raw') {
+            setRawBalance(b.text);
+            return '上游返回自定义余额原文';
+          }
+          return `${c.name}：余额 ${b.text}`;
+        }
         case 'delete':
           await deleteChannel(site, c.id);
           await pruneDeletedChannel(site.id, c.id);
@@ -217,7 +225,7 @@ function ChannelList({ site }: { site: NewApiServerConfig }) {
             </Text>
             <Text>
               已用 {formatAmount(c.usedUsd, site.currencySymbol)} · 上游余额{' '}
-              {c.balance}
+              {balanceText(c)}
             </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               <AppButton
@@ -297,6 +305,13 @@ function ChannelList({ site }: { site: NewApiServerConfig }) {
             />
           </>
         )}
+      </BottomSheetModal>
+      <BottomSheetModal
+        visible={!!rawBalance}
+        title="上游余额原文"
+        onClose={() => setRawBalance('')}
+      >
+        <Text selectable>{rawBalance}</Text>
       </BottomSheetModal>
     </ScreenShell>
   );

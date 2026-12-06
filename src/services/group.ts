@@ -18,21 +18,33 @@ export interface GroupEdit {
   remove?: boolean;
   create?: boolean;
 }
-export function groupValues(o: Map<string, string>) {
+export function groupValues(o: Map<string, string>, strict = false) {
+  const invalidKeys: string[] = [];
   function read(k: string) {
-    if (!o.has(k)) throw Error(`缺少选项 ${k}`);
-    return JSON.parse(o.get(k)!);
+    const fallback = k === 'AutoGroups' ? [] : {};
+    const raw = o.get(k)?.trim();
+    if (!raw || raw === 'null') return fallback;
+    try {
+      const v = JSON.parse(raw);
+      if (
+        k === 'AutoGroups'
+          ? Array.isArray(v) && v.every((x) => typeof x === 'string')
+          : v && typeof v === 'object' && !Array.isArray(v)
+      )
+        return v;
+    } catch {
+      /* handled below */
+    }
+    invalidKeys.push(k);
+    if (strict) throw Error(`选项 ${k} 格式异常，未修改`);
+    return fallback;
   }
   function map<T>(k: string): Record<string, T> {
-    const v = read(k);
-    if (!v || typeof v !== 'object' || Array.isArray(v))
-      throw Error('分组结构异常');
-    return Object.assign(Object.create(null), v);
+    return Object.assign(Object.create(null), read(k));
   }
-  const auto: unknown = read('AutoGroups');
-  if (!Array.isArray(auto) || !auto.every((x) => typeof x === 'string'))
-    throw Error('自动分组结构异常');
+  const auto = read('AutoGroups');
   return {
+    invalidKeys,
     GroupRatio: map<number>('GroupRatio'),
     TopupGroupRatio: map<number>('TopupGroupRatio'),
     UserUsableGroups: map<string>('UserUsableGroups'),
@@ -41,7 +53,7 @@ export function groupValues(o: Map<string, string>) {
 }
 export async function changeGroup(s: NewApiServerConfig, e: GroupEdit) {
   const o = await options(s),
-    v = groupValues(o),
+    v = groupValues(o, true),
     n = e.name.trim();
   if (
     !n ||
@@ -78,7 +90,12 @@ export async function changeGroup(s: NewApiServerConfig, e: GroupEdit) {
     else if (e.auto && !v.AutoGroups.includes(n)) v.AutoGroups.push(n);
   }
   const old = JSON.parse(before);
-  for (const k of Object.keys(v) as (keyof typeof v)[]) {
+  for (const k of [
+    'GroupRatio',
+    'TopupGroupRatio',
+    'UserUsableGroups',
+    'AutoGroups',
+  ] as const) {
     const serialized = JSON.stringify(v[k]);
     if (serialized !== JSON.stringify(old[k]))
       await putOption(s, k, serialized);
