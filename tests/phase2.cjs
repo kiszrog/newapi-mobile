@@ -65,24 +65,21 @@ test('filtered pages, both bases and site-scoped keys', async (t) => {
   for (const key of [c.channelKey, g.groupKey])
     assert.notDeepEqual(key('a'), key('b'));
 });
-test('read before status PUT; no masked key', async (t) => {
+test('read before status change; dedicated POST without key or extra fields', async (t) => {
   const calls = [];
-  t.mock.method(global, 'fetch', (url, opt) => {
-    calls.push([url, opt]);
+  t.mock.method(global, 'fetch', (url, o) => {
+    calls.push([new URL(url).pathname, o.method, o.body]);
     return ok(row);
   });
   await c.setChannelStatus(s, 7, 2);
   assert.deepEqual(
-    calls.map(([u, o]) => [new URL(u).pathname, o.method]),
+    calls.map((x) => x.slice(0, 2)),
     [
       ['/api/channel/7', 'GET'],
-      ['/api/channel/', 'PUT'],
+      ['/api/channel/7/status', 'POST'],
     ],
   );
-  const b = JSON.parse(calls[1][1].body);
-  assert.equal(b.status, 2);
-  assert.ok(!('key' in b));
-  assert.equal(b.models, row.models);
+  assert.deepEqual(JSON.parse(calls[1][2]), { status: 2 });
 });
 test('single test reads top-level time including zero; original failure', async (t) => {
   const m = t.mock.method(global, 'fetch', (url) => {

@@ -1,5 +1,7 @@
+import { AppButton, FormField, BottomSheetModal } from '@/src/components/ui';
+import { BodyText as Text } from '@/src/components/ui/body-text';
 import { useState } from 'react';
-import { Button, Text, TextInput } from 'react-native';
+
 import { useLocalSearchParams } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSnapshot } from 'valtio';
@@ -78,39 +80,46 @@ function Detail({ s, id }: { s: NewApiServerConfig; id: number }) {
             剩余额度 {formatQuota(u.quota, s.quotaPerUnit, s.currencySymbol)}（
             {u.quota} quota）
           </Text>
-          <Button
+          <AppButton
             disabled={w.isPending || (u.status === 1 && id === s.userId)}
             title={u.status === 1 ? '禁用用户' : '启用用户'}
             onPress={() => C(u.status === 1 ? 'disable' : 'enable')}
           />
-          {confirm && (
-            <>
-              <Text>
-                确认{confirm === 'disable' ? '禁用' : '启用'} {u.username}（#
-                {u.id}）？
-              </Text>
-              <Button
-                disabled={w.isPending}
-                title="确认更改状态"
-                onPress={() => w.mutate(confirm)}
-              />
-              <Button
-                disabled={w.isPending}
-                title="取消"
-                onPress={() => C(null)}
-              />
-            </>
-          )}
+          <BottomSheetModal
+            visible={!!confirm}
+            dismissible={!w.isPending}
+            title="确认状态变更"
+            onClose={() => C(null)}
+          >
+            {confirm && (
+              <>
+                <Text>
+                  确认{confirm === 'disable' ? '禁用' : '启用'} {u.username}（#
+                  {u.id}）？
+                </Text>
+                <AppButton
+                  disabled={w.isPending}
+                  title="确认更改状态"
+                  onPress={() => w.mutate(confirm)}
+                />
+                <AppButton
+                  disabled={w.isPending}
+                  title="取消"
+                  onPress={() => C(null)}
+                />
+              </>
+            )}
+          </BottomSheetModal>
           {(['add', 'subtract', 'set'] as const).map((m, i) => (
-            <Button
+            <AppButton
               key={m}
               disabled={mode === m || w.isPending}
               title={['增加额度', '扣减额度', '设为指定值'][i]}
               onPress={() => modeSet(m)}
             />
           ))}
-          <TextInput
-            accessibilityLabel={`金额（${s.currencySymbol ?? '$'}）`}
+          <FormField
+            label={`金额（${s.currencySymbol ?? '$'}）`}
             placeholder={`金额（${s.currencySymbol ?? '$'}）`}
             keyboardType="decimal-pad"
             editable={!w.isPending}
@@ -122,7 +131,7 @@ function Detail({ s, id }: { s: NewApiServerConfig; id: number }) {
               ? `输入 ${calc.raw} quota；预计余额 ${calc.next} quota（${formatQuota(calc.next, s.quotaPerUnit, s.currencySymbol)}）`
               : err}
           </Text>
-          <Button
+          <AppButton
             disabled={!calc || w.isPending}
             title="提交额度调整"
             onPress={() => w.mutate('quota')}

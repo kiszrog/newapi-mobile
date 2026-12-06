@@ -1,110 +1,161 @@
+import { StatusBar } from 'expo-status-bar';
 import type { PropsWithChildren, ReactNode } from 'react';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import type { Edge } from 'react-native-safe-area-context';
-import { RefreshControl, ScrollView, Text, View } from 'react-native';
+import {
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
-import { colors, shadows } from '@/src/theme/colors';
+import { useTheme } from '@/src/theme/theme-store';
 
-type ScreenShellProps = PropsWithChildren<{
+export type ScreenShellV2Props = PropsWithChildren<{
   title: string;
-  subtitle: string;
+  subtitle?: string;
   titleAside?: ReactNode;
   right?: ReactNode;
-  variant?: 'card' | 'minimal';
   scroll?: boolean;
-  bottomInsetClassName?: string;
-  horizontalInsetClassName?: string;
-  contentGapClassName?: string;
   refreshing?: boolean;
   onRefresh?: () => void | Promise<void>;
   safeAreaEdges?: Edge[];
 }>;
 
-function ScreenHeader({
-  title,
-  subtitle,
-  titleAside,
-  right,
-  variant,
-}: Pick<ScreenShellProps, 'title' | 'subtitle' | 'titleAside' | 'right' | 'variant'>) {
-  if (variant === 'minimal') {
-    return (
-      <View
-        className="mt-4 flex-row items-start justify-between gap-4 rounded-[20px] border px-4 py-4"
-        style={{ backgroundColor: colors.surface, borderColor: colors.border, boxShadow: shadows.subtle }}
-      >
-        <View className="flex-1">
-          <View className="flex-row items-center gap-2">
-            <Text className="text-[22px] font-bold text-[#172033]">{title}</Text>
-            {titleAside}
-          </View>
-          {subtitle ? (
-            <Text className="mt-1 text-[11px] leading-4 text-[#667085]">
-              {subtitle}
-            </Text>
-          ) : null}
-        </View>
-        {right ? <View className="items-end justify-start">{right}</View> : null}
-      </View>
-    );
-  }
-
-  return (
-    <View
-      className="mt-4 rounded-[20px] border px-4 py-4"
-      style={{ backgroundColor: colors.surface, borderColor: colors.border, boxShadow: shadows.subtle }}
-    >
-      <View className="flex-row items-start justify-between gap-4">
-        <View className="flex-1">
-          <Text className="text-[24px] font-bold text-[#172033]">{title}</Text>
-          <Text numberOfLines={1} className="mt-1 text-xs leading-4 text-[#667085]">
-            {subtitle}
-          </Text>
-        </View>
-        {right}
-      </View>
-    </View>
-  );
-}
-
+/**
+ * 紧凑型页头壳子：
+ * 彻底移除旧版笨重的白色圆角大卡片页头，释放首屏空间并自动跟随黑金/浅色双主题
+ */
 export function ScreenShell({
   title,
   subtitle,
   titleAside,
   right,
   children,
-  variant = 'card',
   scroll = true,
-  bottomInsetClassName = 'pb-24',
-  horizontalInsetClassName = 'px-5',
-  contentGapClassName = 'mt-4 gap-4',
   refreshing = false,
   onRefresh,
-  safeAreaEdges = ['top', 'bottom'],
-}: ScreenShellProps) {
+  safeAreaEdges = ['top'],
+}: ScreenShellV2Props) {
+  const { palette } = useTheme();
+
+  const header = (
+    <View style={styles.header}>
+      <View style={styles.headerLeft}>
+        <View style={styles.titleRow}>
+          <Text
+            numberOfLines={1}
+            style={[styles.title, { color: palette.text }]}
+          >
+            {title}
+          </Text>
+          {titleAside}
+        </View>
+        {subtitle ? (
+          <Text
+            numberOfLines={1}
+            style={[styles.subtitle, { color: palette.muted }]}
+          >
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+      {right ? <View style={styles.headerRight}>{right}</View> : null}
+    </View>
+  );
+
   if (!scroll) {
     return (
-      <SafeAreaView edges={safeAreaEdges} style={{ flex: 1, backgroundColor: colors.page }}>
-        <View className={`flex-1 ${horizontalInsetClassName} ${bottomInsetClassName}`}>
-          <ScreenHeader title={title} subtitle={subtitle} titleAside={titleAside} right={right} variant={variant} />
-          <View className={`flex-1 ${contentGapClassName}`}>{children}</View>
+      <SafeAreaView
+        edges={safeAreaEdges}
+        style={[styles.safe, { backgroundColor: palette.page }]}
+      >
+        <StatusBar style={palette.isDark ? 'light' : 'dark'} />
+        <View style={[styles.nonScrollBody, styles.horizontalPad]}>
+          {header}
+          <View style={styles.nonScrollContent}>{children}</View>
         </View>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView edges={safeAreaEdges} style={{ flex: 1, backgroundColor: colors.page }}>
+    <SafeAreaView
+      edges={safeAreaEdges}
+      style={[styles.safe, { backgroundColor: palette.page }]}
+    >
+      <StatusBar style={palette.isDark ? 'light' : 'dark'} />
       <ScrollView
-        className="flex-1"
+        style={styles.safe}
         showsVerticalScrollIndicator={false}
-        refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} /> : undefined}
+        contentContainerStyle={[styles.scrollContent, styles.horizontalPad]}
+        refreshControl={
+          onRefresh ? (
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={palette.accent}
+              colors={[palette.accent]}
+            />
+          ) : undefined
+        }
       >
-        <View className={`${horizontalInsetClassName} ${bottomInsetClassName}`}>
-          <ScreenHeader title={title} subtitle={subtitle} titleAside={titleAside} right={right} variant={variant} />
-          <View className={contentGapClassName}>{children}</View>
-        </View>
+        {header}
+        <View style={styles.bodyGap}>{children}</View>
       </ScrollView>
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+  },
+  horizontalPad: {
+    paddingHorizontal: 16,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingTop: 10,
+    paddingBottom: 12,
+  },
+  headerLeft: {
+    flex: 1,
+    gap: 2,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  title: {
+    fontSize: 22,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  subtitle: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  scrollContent: {
+    paddingBottom: 96,
+  },
+  bodyGap: {
+    gap: 12,
+  },
+  nonScrollBody: {
+    flex: 1,
+  },
+  nonScrollContent: {
+    flex: 1,
+    gap: 10,
+  },
+});

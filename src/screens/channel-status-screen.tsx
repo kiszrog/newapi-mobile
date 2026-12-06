@@ -1,6 +1,23 @@
+import { CategoryTools, ChannelTools } from '../components/station-tools';
+import {
+  channelCategoryState,
+  UNCLASSIFIED_ID,
+  pruneDeletedChannel,
+} from '../store/channel-categories';
+import {
+  SectionCard,
+  AppButton,
+  FormField,
+  SearchBar,
+  FilterChip,
+  BottomSheetModal,
+  AlertBanner,
+  HorizontalChipBar,
+} from '@/src/components/ui';
+import { BodyText as Text } from '@/src/components/ui/body-text';
 import { formatAmount } from '../lib/quota';
 import { useState } from 'react';
-import { Button, Text, TextInput, View, Modal, ScrollView } from 'react-native';
+import { View } from 'react-native';
 import { useSnapshot } from 'valtio';
 import {
   useQuery,
@@ -9,7 +26,7 @@ import {
   useMutation,
 } from '@tanstack/react-query';
 import { ScreenShell } from '../components/screen-shell';
-import { ListCard } from '../components/list-card';
+
 import { useDebouncedValue } from '../hooks/use-debounced-value';
 import { adminConfigState } from '../store/admin-config';
 import { groupKey, listGroups } from '../services/group';
@@ -81,6 +98,7 @@ function ChannelList({ site }: { site: NewApiServerConfig }) {
           return `${c.name}：余额 ${await refreshBalance(site, c.id)}`;
         case 'delete':
           await deleteChannel(site, c.id);
+          await pruneDeletedChannel(site.id, c.id);
           return `已删除 ${c.name}`;
         default:
           await setChannelStatus(site, c.id, c.status === 1 ? 2 : 1);
@@ -97,6 +115,10 @@ function ChannelList({ site }: { site: NewApiServerConfig }) {
     },
     onError: (e) => N(e.message),
   });
+  const [showGroups, selectGroups] = useState(false),
+    [hidden, hide] = useState<string[]>([]);
+  const [cat, CAT] = useState('');
+  const local = useSnapshot(channelCategoryState).bySite[site.id];
   const busy = action.isPending;
   return (
     <ScreenShell
@@ -107,156 +129,175 @@ function ChannelList({ site }: { site: NewApiServerConfig }) {
         await Promise.all([list.refetch(), groups.refetch()]);
       }}
     >
-      <TextInput
-        placeholder="搜索渠道"
-        accessibilityLabel="搜索渠道"
-        value={search}
-        onChangeText={S}
-      />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-        {['全部状态', ...labels.slice(1)].map((label, i) => (
-          <Button
+      <ChannelTools s={site} />
+      <CategoryTools s={site.id} value={cat} onChange={CAT} />
+      <SearchBar placeholder="搜索渠道" value={search} onChangeText={S} />
+      <HorizontalChipBar>
+        {['全部状态', ...labels.slice(1)].map((l, i) => (
+          <FilterChip
             key={i}
-            title={label}
-            disabled={i === status}
+            label={l}
+            active={status === i}
             onPress={() => F(i)}
           />
         ))}
-      </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+      </HorizontalChipBar>
+      <HorizontalChipBar
+        trailing={
+          <FilterChip
+            label={`全部(${groups.data?.length ?? 0})`}
+            chevron
+            onPress={() => selectGroups(true)}
+          />
+        }
+      >
         {['', ...(groups.data ?? [])].map((g) => (
-          <Button
+          <FilterChip
             key={g}
-            title={g || '全部分组'}
-            disabled={g === group}
+            label={g || '全部分组'}
+            active={g === group}
             onPress={() => G(g)}
           />
         ))}
-      </View>
-      {[groups.error?.message, list.error?.message, notice]
-        .filter(Boolean)
-        .map((m, i) => (
-          <Text key={i} accessibilityLiveRegion="polite">
-            {m}
-          </Text>
+      </HorizontalChipBar>
+      <BottomSheetModal
+        visible={showGroups}
+        title="选择分组"
+        onClose={() => selectGroups(false)}
+      >
+        {['', ...(groups.data ?? [])].map((g) => (
+          <FilterChip
+            key={g}
+            label={g || '全部分组'}
+            active={group === g}
+            onPress={() => {
+              G(g);
+              selectGroups(false);
+            }}
+          />
         ))}
+      </BottomSheetModal>
+      {[groups.error?.message, list.error?.message].map((m, i) =>
+        m && !hidden.includes(m) ? (
+          <AlertBanner
+            key={i}
+            message={m}
+            onDismiss={() => hide([...hidden, m])}
+          />
+        ) : null,
+      )}
+      {notice && !panel && (
+        <AlertBanner
+          message={notice}
+          tone={action.isError ? 'danger' : 'success'}
+          onDismiss={() => N('')}
+        />
+      )}
       {list.isPending && <Text>正在加载渠道…</Text>}
       {list.isSuccess && !rows.length && <Text>没有符合条件的渠道</Text>}
-      {rows.map((c) => (
-        <ListCard
-          key={c.id}
-          title={c.name}
-          meta={`#${c.id} · ${c.groupList.join(' / ')}`}
-          badge={labels[c.status] ?? '未知'}
-          badgeTone={
-            c.status === 1 ? 'success' : c.status === 3 ? 'danger' : 'muted'
-          }
-        >
-          <Text>
-            优先级 {c.priority ?? 0} · 权重 {c.weight ?? 0} · {c.response_time}{' '}
-            ms
-          </Text>
-          <Text>
-            已用 {formatAmount(c.usedUsd, site.currencySymbol)} · 上游余额{' '}
-            {c.balance}
-          </Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-            <Button
-              disabled={busy}
-              title={c.status === 1 ? '禁用' : '启用'}
-              onPress={() => action.mutate({ kind: 'toggle', c })}
-            />
-            <Button
-              disabled={busy}
-              title="测活"
-              onPress={() => {
-                N('');
-                M('');
-                P({ c, kind: 'test' });
-              }}
-            />
-            <Button
-              disabled={busy}
-              title="刷新余额"
-              onPress={() => action.mutate({ kind: 'balance', c })}
-            />
-            <Button
-              disabled={busy}
-              title="删除"
-              onPress={() => {
-                N('');
-                P({ c, kind: 'delete' });
-              }}
-            />
-          </View>
-        </ListCard>
-      ))}
+      {rows
+        .filter(
+          (c) =>
+            !cat ||
+            (local?.assignments[String(c.id)] ?? UNCLASSIFIED_ID) === cat,
+        )
+        .map((c) => (
+          <SectionCard
+            key={c.id}
+            title={c.name}
+            meta={`#${c.id} · ${c.groupList.join(' / ')}`}
+            badge={labels[c.status] ?? '未知'}
+            badgeTone={
+              c.status === 1 ? 'success' : c.status === 3 ? 'danger' : 'muted'
+            }
+          >
+            <Text>
+              优先级 {c.priority ?? 0} · 权重 {c.weight ?? 0} ·{' '}
+              {c.response_time} ms
+            </Text>
+            <Text>
+              已用 {formatAmount(c.usedUsd, site.currencySymbol)} · 上游余额{' '}
+              {c.balance}
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              <AppButton
+                disabled={busy}
+                variant={c.status === 1 ? 'warning' : 'secondary'}
+                title={c.status === 1 ? '禁用' : '启用'}
+                onPress={() => action.mutate({ kind: 'toggle', c })}
+              />
+              <AppButton
+                disabled={busy}
+                title="测活"
+                onPress={() => {
+                  N('');
+                  M('');
+                  P({ c, kind: 'test' });
+                }}
+              />
+              <AppButton
+                disabled={busy}
+                title="刷新余额"
+                onPress={() => action.mutate({ kind: 'balance', c })}
+              />
+              <AppButton
+                disabled={busy}
+                variant="danger"
+                title="删除"
+                onPress={() => {
+                  N('');
+                  P({ c, kind: 'delete' });
+                }}
+              />
+            </View>
+            <ChannelTools s={site} c={c} />
+          </SectionCard>
+        ))}
       {list.hasNextPage && (
-        <Button
+        <AppButton
           title="加载更多"
           disabled={list.isFetching}
           onPress={() => list.fetchNextPage()}
         />
       )}
-      <Modal
+      <BottomSheetModal
         visible={!!panel}
-        transparent
-        animationType="fade"
-        onRequestClose={() => {
-          if (!busy) P(null);
-        }}
+        dismissible={!busy}
+        title={panel?.kind === 'delete' ? '确认删除渠道' : '渠道测活'}
+        subtitle={panel?.c.name}
+        onClose={() => P(null)}
       >
         {panel && (
-          <View
-            style={{
-              flex: 1,
-              justifyContent: 'center',
-              backgroundColor: '#0006',
-              padding: 20,
-            }}
-          >
-            <View
-              style={{
-                maxHeight: '80%',
-                padding: 16,
-                backgroundColor: 'white',
-              }}
-            >
-              <ScrollView>
-                <Text>
-                  {panel.kind === 'delete'
-                    ? `确认永久删除 ${panel.c.name}（#${panel.c.id}）？`
-                    : `测活：${panel.c.name}`}
-                </Text>
-                {panel.kind === 'test' && (
-                  <>
-                    <TextInput
-                      placeholder="默认模型（可选）"
-                      value={model}
-                      onChangeText={M}
-                    />
-                    {panel.c.modelList.map((m, i) => (
-                      <Button
-                        key={i}
-                        title={m}
-                        disabled={model === m || busy}
-                        onPress={() => M(m)}
-                      />
-                    ))}
-                  </>
-                )}
-                <Text>{notice}</Text>
-                <Button
-                  title={panel.kind === 'delete' ? '确认删除' : '开始测活'}
-                  disabled={busy}
-                  onPress={() => action.mutate(panel)}
+          <>
+            {panel.kind === 'test' ? (
+              <>
+                <FormField
+                  label="指定模型（可选）"
+                  value={model}
+                  onChangeText={M}
                 />
-                <Button title="取消" disabled={busy} onPress={() => P(null)} />
-              </ScrollView>
-            </View>
-          </View>
+                {panel.c.modelList.map((m, i) => (
+                  <FilterChip
+                    key={i}
+                    label={m}
+                    active={model === m}
+                    onPress={() => M(m)}
+                  />
+                ))}
+              </>
+            ) : (
+              <Text>永久删除 #{panel.c.id}？此操作不可撤销。</Text>
+            )}
+            {notice && <AlertBanner message={notice} onDismiss={() => N('')} />}
+            <AppButton
+              variant={panel.kind === 'delete' ? 'danger' : 'primary'}
+              loading={busy}
+              title={panel.kind === 'delete' ? '确认删除' : '开始测活'}
+              onPress={() => action.mutate(panel)}
+            />
+          </>
         )}
-      </Modal>
+      </BottomSheetModal>
     </ScreenShell>
   );
 }

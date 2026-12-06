@@ -1,5 +1,7 @@
+import { AppButton, FormField } from '@/src/components/ui';
+import { BodyText as Text } from '@/src/components/ui/body-text';
 import { useState } from 'react';
-import { Button, Text, TextInput, View } from 'react-native';
+import { View } from 'react-native';
 import { customHeaders, siteOrigin } from '../lib/newApiClient';
 import { DEFAULT_QUOTA_PER_UNIT, resolveCurrency } from '../lib/quota';
 import { verifySite } from '../services/status';
@@ -81,23 +83,13 @@ export function SiteForm({
     secret = false,
   ) {
     return (
-      <View>
-        <Text>{label}</Text>
-        <TextInput
-          accessibilityLabel={label}
-          editable={!busy}
-          value={value}
-          onChangeText={set}
-          autoCapitalize="none"
-          autoCorrect={false}
-          secureTextEntry={secret}
-          style={{
-            minHeight: 42,
-            borderBottomWidth: 1,
-            borderColor: '#94a3b8',
-          }}
-        />
-      </View>
+      <FormField
+        label={label}
+        value={value}
+        onChangeText={set}
+        editable={!busy}
+        secureTextEntry={secret}
+      />
     );
   }
   return (
@@ -106,24 +98,29 @@ export function SiteForm({
       {field('站点根地址（HTTPS）', url, U)}
       {field('管理员 User ID', uid, I)}
       {field('系统访问 Token', token, T, true)}
-      <Button
+      <AppButton
         title={`${open ? '收起' : '展开'}自定义请求头（可选）`}
         onPress={() => O(!open)}
       />
       {open && field('请求头 JSON', headers, H, true)}
-      <Button
+      <AppButton
         disabled={busy}
         title={`分页起始页：${base}`}
         onPress={() => B(base === 1 ? 0 : 1)}
       />
-      <Button
+      <AppButton
         disabled={busy}
         title={`备用货币符号：${preferred}（站点返回值优先）`}
         onPress={() => choose(preferred === '$' ? '¥' : '$')}
       />
       <Text accessibilityLiveRegion="polite">{msg}</Text>
-      <Button disabled={busy} title="测试连接" onPress={() => test(false)} />
-      <Button disabled={busy} title="验证并保存" onPress={() => test(true)} />
+      <AppButton disabled={busy} title="测试连接" onPress={() => test(false)} />
+      <AppButton
+        disabled={busy}
+        variant="primary"
+        title="验证并保存"
+        onPress={() => test(true)}
+      />
     </View>
   );
 }

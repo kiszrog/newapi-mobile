@@ -55,8 +55,48 @@ export async function overview(
     points: [...times]
       .sort((a, b) => a[0] - b[0])
       .map(([t, value]) => ({
+        timestampSec: t,
         label: new Date(t * 1000).toLocaleString(),
         value,
       })),
   };
+}
+import { listLogs } from './log';
+export function errorRoute(hours: number, endMs: number) {
+  return {
+    pathname: '/logs' as const,
+    params: { type: '5', hours: String(hours), endMs: String(endMs) },
+  };
+}
+export async function recentErrors(
+  s: NewApiServerConfig,
+  hours: number,
+  endMs: number,
+) {
+  const { items } = await listLogs(
+    s,
+    {
+      type: 5,
+      username: '',
+      model_name: '',
+      channel: '',
+      token_name: '',
+      keyword: '',
+      startMs: endMs - hours * 3600000,
+      endMs,
+    },
+    1,
+  );
+  const counts = new Map<string, number>();
+  for (const i of items) {
+    const m = i.metadata ?? {};
+    const tag = String(
+      m.status_code ??
+        m.error_type ??
+        i.content?.match(/\b[45]\d{2}\b/)?.[0] ??
+        '其他错误',
+    );
+    counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  }
+  return { counts: [...counts], recent: items.slice(0, 5) };
 }
