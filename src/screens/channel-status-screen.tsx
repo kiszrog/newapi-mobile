@@ -1,3 +1,9 @@
+import { CategoryTools, ChannelTools } from '../components/station-tools';
+import {
+  channelCategoryState,
+  UNCLASSIFIED_ID,
+  pruneDeletedChannel,
+} from '../store/channel-categories';
 import {
   SectionCard,
   AppButton,
@@ -92,6 +98,7 @@ function ChannelList({ site }: { site: NewApiServerConfig }) {
           return `${c.name}：余额 ${await refreshBalance(site, c.id)}`;
         case 'delete':
           await deleteChannel(site, c.id);
+          await pruneDeletedChannel(site.id, c.id);
           return `已删除 ${c.name}`;
         default:
           await setChannelStatus(site, c.id, c.status === 1 ? 2 : 1);
@@ -110,6 +117,8 @@ function ChannelList({ site }: { site: NewApiServerConfig }) {
   });
   const [showGroups, selectGroups] = useState(false),
     [hidden, hide] = useState<string[]>([]);
+  const [cat, CAT] = useState('');
+  const local = useSnapshot(channelCategoryState).bySite[site.id];
   const busy = action.isPending;
   return (
     <ScreenShell
@@ -120,6 +129,8 @@ function ChannelList({ site }: { site: NewApiServerConfig }) {
         await Promise.all([list.refetch(), groups.refetch()]);
       }}
     >
+      <ChannelTools s={site} />
+      <CategoryTools s={site.id} value={cat} onChange={CAT} />
       <SearchBar placeholder="搜索渠道" value={search} onChangeText={S} />
       <HorizontalChipBar>
         {['全部状态', ...labels.slice(1)].map((l, i) => (
@@ -184,57 +195,64 @@ function ChannelList({ site }: { site: NewApiServerConfig }) {
       )}
       {list.isPending && <Text>正在加载渠道…</Text>}
       {list.isSuccess && !rows.length && <Text>没有符合条件的渠道</Text>}
-      {rows.map((c) => (
-        <SectionCard
-          key={c.id}
-          title={c.name}
-          meta={`#${c.id} · ${c.groupList.join(' / ')}`}
-          badge={labels[c.status] ?? '未知'}
-          badgeTone={
-            c.status === 1 ? 'success' : c.status === 3 ? 'danger' : 'muted'
-          }
-        >
-          <Text>
-            优先级 {c.priority ?? 0} · 权重 {c.weight ?? 0} · {c.response_time}{' '}
-            ms
-          </Text>
-          <Text>
-            已用 {formatAmount(c.usedUsd, site.currencySymbol)} · 上游余额{' '}
-            {c.balance}
-          </Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <AppButton
-              disabled={busy}
-              variant={c.status === 1 ? 'warning' : 'secondary'}
-              title={c.status === 1 ? '禁用' : '启用'}
-              onPress={() => action.mutate({ kind: 'toggle', c })}
-            />
-            <AppButton
-              disabled={busy}
-              title="测活"
-              onPress={() => {
-                N('');
-                M('');
-                P({ c, kind: 'test' });
-              }}
-            />
-            <AppButton
-              disabled={busy}
-              title="刷新余额"
-              onPress={() => action.mutate({ kind: 'balance', c })}
-            />
-            <AppButton
-              disabled={busy}
-              variant="danger"
-              title="删除"
-              onPress={() => {
-                N('');
-                P({ c, kind: 'delete' });
-              }}
-            />
-          </View>
-        </SectionCard>
-      ))}
+      {rows
+        .filter(
+          (c) =>
+            !cat ||
+            (local?.assignments[String(c.id)] ?? UNCLASSIFIED_ID) === cat,
+        )
+        .map((c) => (
+          <SectionCard
+            key={c.id}
+            title={c.name}
+            meta={`#${c.id} · ${c.groupList.join(' / ')}`}
+            badge={labels[c.status] ?? '未知'}
+            badgeTone={
+              c.status === 1 ? 'success' : c.status === 3 ? 'danger' : 'muted'
+            }
+          >
+            <Text>
+              优先级 {c.priority ?? 0} · 权重 {c.weight ?? 0} ·{' '}
+              {c.response_time} ms
+            </Text>
+            <Text>
+              已用 {formatAmount(c.usedUsd, site.currencySymbol)} · 上游余额{' '}
+              {c.balance}
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              <AppButton
+                disabled={busy}
+                variant={c.status === 1 ? 'warning' : 'secondary'}
+                title={c.status === 1 ? '禁用' : '启用'}
+                onPress={() => action.mutate({ kind: 'toggle', c })}
+              />
+              <AppButton
+                disabled={busy}
+                title="测活"
+                onPress={() => {
+                  N('');
+                  M('');
+                  P({ c, kind: 'test' });
+                }}
+              />
+              <AppButton
+                disabled={busy}
+                title="刷新余额"
+                onPress={() => action.mutate({ kind: 'balance', c })}
+              />
+              <AppButton
+                disabled={busy}
+                variant="danger"
+                title="删除"
+                onPress={() => {
+                  N('');
+                  P({ c, kind: 'delete' });
+                }}
+              />
+            </View>
+            <ChannelTools s={site} c={c} />
+          </SectionCard>
+        ))}
       {list.hasNextPage && (
         <AppButton
           title="加载更多"

@@ -18,7 +18,7 @@
     "eas:build:development:android": "eas build -p android --profile development",
     "eas:build:development:ios": "eas build -p ios --profile development",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/phase1.cjs tests/phase2.cjs tests/phase3.cjs tests/phase4.cjs",
+    "test": "node --test tests/phase1.cjs tests/phase2.cjs tests/phase3.cjs tests/phase4.cjs tests/phase5.cjs",
     "lint": "npm exec --yes --package=oxlint@1.36.0 -- oxlint --react-plugin --deny-warnings app src server tests metro.config.js"
   },
   "dependencies": {

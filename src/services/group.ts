@@ -7,3 +7,80 @@ export async function listGroups(s: NewApiServerConfig) {
     throw Error('分组响应格式异常');
   return [...new Set<string>(raw)];
 }
+import { options, putOption } from './options';
+export interface GroupEdit {
+  name: string;
+  ratio?: number;
+  topup?: number | null;
+  description?: string;
+  usable?: boolean;
+  auto?: boolean;
+  remove?: boolean;
+  create?: boolean;
+}
+export function groupValues(o: Map<string, string>) {
+  function read(k: string) {
+    if (!o.has(k)) throw Error(`缺少选项 ${k}`);
+    return JSON.parse(o.get(k)!);
+  }
+  function map<T>(k: string): Record<string, T> {
+    const v = read(k);
+    if (!v || typeof v !== 'object' || Array.isArray(v))
+      throw Error('分组结构异常');
+    return Object.assign(Object.create(null), v);
+  }
+  const auto: unknown = read('AutoGroups');
+  if (!Array.isArray(auto) || !auto.every((x) => typeof x === 'string'))
+    throw Error('自动分组结构异常');
+  return {
+    GroupRatio: map<number>('GroupRatio'),
+    TopupGroupRatio: map<number>('TopupGroupRatio'),
+    UserUsableGroups: map<string>('UserUsableGroups'),
+    AutoGroups: auto as string[],
+  };
+}
+export async function changeGroup(s: NewApiServerConfig, e: GroupEdit) {
+  const o = await options(s),
+    v = groupValues(o),
+    n = e.name.trim();
+  if (
+    !n ||
+    ['constructor', 'prototype', '__proto__'].includes(n) ||
+    (n === 'default' && e.remove)
+  )
+    throw Error('无效分组操作');
+  if (
+    e.create
+      ? Object.prototype.hasOwnProperty.call(v.GroupRatio, n)
+      : !Object.prototype.hasOwnProperty.call(v.GroupRatio, n)
+  )
+    throw Error('分组已改变，请刷新');
+  for (const x of [e.ratio, e.topup])
+    if (x != null && (!Number.isFinite(x) || x < 0)) throw Error('倍率无效');
+  const before = JSON.stringify(v);
+  if (e.remove) {
+    delete v.GroupRatio[n];
+    delete v.TopupGroupRatio[n];
+    delete v.UserUsableGroups[n];
+    v.AutoGroups = v.AutoGroups.filter((x) => x !== n);
+  } else {
+    if (e.ratio !== undefined) v.GroupRatio[n] = e.ratio;
+    if (e.topup === null) delete v.TopupGroupRatio[n];
+    else if (e.topup !== undefined) v.TopupGroupRatio[n] = e.topup;
+    if (e.usable === false) delete v.UserUsableGroups[n];
+    else if (
+      e.usable === true ||
+      (e.description !== undefined &&
+        Object.prototype.hasOwnProperty.call(v.UserUsableGroups, n))
+    )
+      v.UserUsableGroups[n] = e.description ?? v.UserUsableGroups[n] ?? n;
+    if (e.auto === false) v.AutoGroups = v.AutoGroups.filter((x) => x !== n);
+    else if (e.auto && !v.AutoGroups.includes(n)) v.AutoGroups.push(n);
+  }
+  const old = JSON.parse(before);
+  for (const k of Object.keys(v) as (keyof typeof v)[]) {
+    const serialized = JSON.stringify(v[k]);
+    if (serialized !== JSON.stringify(old[k]))
+      await putOption(s, k, serialized);
+  }
+}

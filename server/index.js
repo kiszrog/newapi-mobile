@@ -68,6 +68,20 @@ function createProxy(env = process.env, upstreamFetch = fetch) {
           req.body.id === Number(req.get('new-api-user'))))
     )
       return res.sendStatus(403);
+    if (
+      url.pathname === '/api/option/' &&
+      req.method === 'PUT' &&
+      ![
+        'GroupRatio',
+        'TopupGroupRatio',
+        'UserUsableGroups',
+        'AutoGroups',
+        'Notice',
+        'console_setting.announcements',
+        'console_setting.announcements_enabled',
+      ].includes(req.body.key)
+    )
+      return res.sendStatus(403);
     try {
       const forwarded = Object.fromEntries(
         headers.filter((k) => req.get(k)).map((k) => [k, req.get(k)]),

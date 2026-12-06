@@ -1,3 +1,5 @@
+import { router } from 'expo-router';
+import { CategoryTransfer } from '@/src/components/station-tools';
 import {
   SectionCard,
   AppButton,
@@ -24,6 +26,13 @@ export default function Settings() {
     [error, F] = useState('');
   return (
     <ScreenShell title="站点设置" subtitle="管理服务器与连接凭证">
+      <AppButton
+        title="公告中心"
+        onPress={() => router.push('/announcements')}
+      />
+      {s.activeAccountId && (
+        <CategoryTransfer key={s.activeAccountId} s={s.activeAccountId} />
+      )}
       <SectionCard title="外观">
         <SegmentedControl
           value={mode}

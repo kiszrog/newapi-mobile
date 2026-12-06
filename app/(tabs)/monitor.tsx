@@ -1,3 +1,5 @@
+import { DashboardErrors } from '@/src/components/dashboard-errors';
+import { router } from 'expo-router';
 import {
   FilterChip,
   SegmentedControl,
@@ -24,6 +26,7 @@ export default function Monitor() {
   return site ? <Dashboard key={site.id} site={site} /> : null;
 }
 function Dashboard({ site }: { site: NewApiServerConfig }) {
+  const [end, setEnd] = useState(Date.now);
   const [switching, setSwitching] = useState(false);
   const [days, R] = useState(1),
     [err, E] = useState('');
@@ -34,8 +37,8 @@ function Dashboard({ site }: { site: NewApiServerConfig }) {
     refetchOnMount: 'always',
   });
   const data = useQuery({
-    queryKey: ['dashboard', site.id, days],
-    queryFn: () => overview(site, days),
+    queryKey: ['dashboard', site.id, days, end],
+    queryFn: () => overview(site, days, end),
   });
   const health = useQuery({
     queryKey: ['channel-health', site.id],
@@ -54,15 +57,22 @@ function Dashboard({ site }: { site: NewApiServerConfig }) {
       title="概览"
       subtitle={site.name}
       right={
-        <FilterChip
-          label={site.name}
-          chevron
-          onPress={() => setSwitching(true)}
-        />
+        <View style={{ flexDirection: 'row', gap: 4 }}>
+          <FilterChip
+            label="公告"
+            onPress={() => router.push('/announcements')}
+          />
+          <FilterChip
+            label={site.name}
+            chevron
+            onPress={() => setSwitching(true)}
+          />
+        </View>
       }
       refreshing={[data, health, status].some((q) => q.isFetching)}
       onRefresh={async () => {
-        await Promise.all([data.refetch(), health.refetch(), status.refetch()]);
+        setEnd(Date.now());
+        await Promise.all([health.refetch(), status.refetch()]);
       }}
     >
       <BottomSheetModal
@@ -84,12 +94,16 @@ function Dashboard({ site }: { site: NewApiServerConfig }) {
       </BottomSheetModal>
       <SegmentedControl
         options={[
+          { value: 1 / 24, label: '1H' },
           { value: 1, label: '24H' },
           { value: 7, label: '7D' },
           { value: 30, label: '30D' },
         ]}
         value={days}
-        onChange={R}
+        onChange={(v) => {
+          R(v);
+          setEnd(Date.now());
+        }}
       />
       {[err, status.error?.message, data.error?.message, health.error?.message]
         .filter(Boolean)
@@ -123,10 +137,19 @@ function Dashboard({ site }: { site: NewApiServerConfig }) {
         <>
           <LineTrendChartV2
             title="消耗趋势"
-            rangeMode={days === 1 ? '24h' : days === 7 ? '7d' : '30d'}
+            rangeMode={
+              days === 1 / 24
+                ? '1h'
+                : days === 1
+                  ? '24h'
+                  : days === 7
+                    ? '7d'
+                    : '30d'
+            }
             points={result.points}
             formatValue={money}
           />
+          <DashboardErrors site={site} hours={days * 24} end={end} />
           <BarChartCard
             title="热点模型"
             subtitle="按区间消耗排序"

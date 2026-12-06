@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import {
   SectionCard,
   AppButton,
@@ -8,7 +9,7 @@ import {
 } from '@/src/components/ui';
 import { BodyText as Text } from '@/src/components/ui/body-text';
 import { formatAmount } from '../../src/lib/quota';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -52,6 +53,26 @@ function Feed({ site }: { site: NewApiServerConfig }) {
     [now, N] = useState(Date.now),
     [detail, D] = useState<LogViewModel | null>(null),
     [notice, M] = useState('');
+  const route = useLocalSearchParams<{
+    type?: string;
+    hours?: string;
+    endMs?: string;
+  }>();
+  useEffect(() => {
+    const h = Number(route.hours),
+      end = Number(route.endMs);
+    if (
+      route.type === '5' &&
+      [1, 24, 168, 720].includes(h) &&
+      Number.isSafeInteger(end) &&
+      end > 0
+    ) {
+      T(5);
+      H(h);
+      N(end);
+      F(blank);
+    }
+  }, [route.type, route.hours, route.endMs]);
   const debounced = useDebouncedValue(form);
   const filters: LogFilters = {
     ...debounced,
