@@ -1,20 +1,20 @@
+import {
+  SectionCard,
+  AppButton,
+  FormField,
+  FilterChip,
+  SegmentedControl,
+  BottomSheetModal,
+} from '@/src/components/ui';
+import { BodyText as Text } from '@/src/components/ui/body-text';
 import { formatAmount } from '../../src/lib/quota';
 import { useState } from 'react';
-import {
-  Button,
-  FlatList,
-  Modal,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { FlatList, Pressable, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useSnapshot } from 'valtio';
 import { ScreenShell } from '../../src/components/screen-shell';
-import { ListCard } from '../../src/components/list-card';
+
 import { adminConfigState } from '../../src/store/admin-config';
 import { useDebouncedValue } from '../../src/hooks/use-debounced-value';
 import {
@@ -39,30 +39,6 @@ const fields = {
   token_name: '令牌名',
   channel: '渠道 ID',
 };
-function Chip({
-  label,
-  active,
-  press,
-}: {
-  label: string;
-  active: boolean;
-  press: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected: active }}
-      onPress={press}
-      style={{
-        padding: 8,
-        backgroundColor: active ? '#dbeafe' : '#f2f4f7',
-        borderRadius: 6,
-      }}
-    >
-      <Text>{label}</Text>
-    </Pressable>
-  );
-}
 export default function Logs() {
   const s = useSnapshot(adminConfigState);
   const site = s.accounts.find((x) => x.id === s.activeAccountId);
@@ -116,52 +92,47 @@ function Feed({ site }: { site: NewApiServerConfig }) {
             ['administrative', '系统与管理'],
           ] as const
         ).map(([v, l]) => (
-          <Chip key={v} label={l} active={v === type} press={() => T(v)} />
-        ))}
-      </View>
-      <View style={chips}>
-        {(
-          [
-            [1, '近 1 小时'],
-            [24, '24H'],
-            [168, '7D'],
-            [0, '全部时间'],
-          ] as const
-        ).map(([v, l]) => (
-          <Chip
+          <FilterChip
             key={v}
             label={l}
-            active={v === hours}
-            press={() => {
-              H(v);
-              N(Date.now());
-            }}
+            active={v === type}
+            onPress={() => T(v)}
           />
         ))}
       </View>
-      <Button
+      <SegmentedControl
+        value={hours}
+        options={[
+          { value: 1, label: '1H' },
+          { value: 24, label: '24H' },
+          { value: 168, label: '7D' },
+          { value: 720, label: '30D' },
+          { value: 0, label: '全部' },
+        ]}
+        onChange={(v) => {
+          H(v);
+          N(Date.now());
+        }}
+      />
+      <AppButton
+        size="sm"
+        style={{ alignSelf: 'flex-start' }}
         title={expanded ? '收起搜索条件' : '展开搜索条件'}
         onPress={() => X(!expanded)}
       />
       {expanded && (
         <>
           {(Object.keys(fields) as (keyof typeof fields)[]).map((k) => (
-            <TextInput
+            <FormField
               key={k}
-              accessibilityLabel={fields[k]}
+              label={fields[k]}
               placeholder={fields[k]}
-              autoCapitalize="none"
               keyboardType={k === 'channel' ? 'numeric' : 'default'}
               value={form[k]}
               onChangeText={(v) => F({ ...form, [k]: v })}
-              style={{
-                padding: 8,
-                borderBottomWidth: 1,
-                borderColor: '#cbd5e1',
-              }}
             />
           ))}
-          <Button title="重置搜索条件" onPress={() => F(blank)} />
+          <AppButton title="重置搜索条件" onPress={() => F(blank)} />
         </>
       )}
       {!valid && <Text>渠道 ID 必须是正整数</Text>}
@@ -169,13 +140,7 @@ function Feed({ site }: { site: NewApiServerConfig }) {
     </View>
   );
   return (
-    <ScreenShell
-      title="全站日志"
-      subtitle={site.name}
-      scroll={false}
-      bottomInsetClassName="pb-2"
-      contentGapClassName="mt-2 flex-1"
-    >
+    <ScreenShell title="全站日志" subtitle={site.name} scroll={false}>
       <FlatList
         data={valid ? items : []}
         keyExtractor={(i) => String(i.id)}
@@ -196,11 +161,11 @@ function Feed({ site }: { site: NewApiServerConfig }) {
             }}
             style={{ marginBottom: 6 }}
           >
-            <ListCard
+            <SectionCard
               title={i.model_name || i.typeLabel}
               meta={i.displayTime}
               badge={i.typeLabel}
-              badgeTone={i.type === 5 ? 'danger' : 'default'}
+              badgeTone={i.type === 5 ? 'danger' : 'muted'}
             >
               <Text>
                 {i.username || '—'} · 渠道 #{i.channel} {i.channel_name || ''}
@@ -212,7 +177,7 @@ function Feed({ site }: { site: NewApiServerConfig }) {
               <Text>
                 耗时 {i.use_time ?? '—'} · {i.is_stream ? '流式' : '非流式'}
               </Text>
-            </ListCard>
+            </SectionCard>
           </Pressable>
         )}
         ListEmptyComponent={
@@ -230,7 +195,7 @@ function Feed({ site }: { site: NewApiServerConfig }) {
         }
         ListFooterComponent={
           valid && q.hasNextPage ? (
-            <Button
+            <AppButton
               title="加载更多"
               disabled={q.isFetching}
               onPress={() => q.fetchNextPage()}
@@ -238,50 +203,34 @@ function Feed({ site }: { site: NewApiServerConfig }) {
           ) : null
         }
       />
-      <Modal visible={!!detail} transparent onRequestClose={() => D(null)}>
+      <BottomSheetModal
+        visible={!!detail}
+        title={`${detail?.typeLabel ?? ''}日志 #${detail?.id ?? ''}`}
+        onClose={() => D(null)}
+      >
         {detail && (
-          <View
-            style={{
-              flex: 1,
-              justifyContent: 'flex-end',
-              backgroundColor: '#0006',
-            }}
-          >
-            <View
-              style={{
-                maxHeight: '88%',
-                padding: 18,
-                backgroundColor: 'white',
-                gap: 8,
-              }}
-            >
-              <Text>
-                {detail.typeLabel}日志 #{detail.id}
-              </Text>
-              <ScrollView>
-                <Text selectable>令牌：{detail.token_name || '—'}</Text>
-                <Text selectable>{detail.content || '（无正文）'}</Text>
-                <Text selectable>
-                  {detail.metadata
-                    ? JSON.stringify(detail.metadata, null, 2)
-                    : '无可解析的扩展信息'}
-                </Text>
-              </ScrollView>
-              <Text accessibilityLiveRegion="polite">{notice}</Text>
-              <Button
-                title="复制完整详情"
-                onPress={() => copy(JSON.stringify(detail, null, 2))}
-              />
-              <Button
-                title="复制原文"
-                disabled={!detail.content}
-                onPress={() => copy(detail.content)}
-              />
-              <Button title="关闭" onPress={() => D(null)} />
-            </View>
-          </View>
+          <>
+            <Text selectable>令牌：{detail.token_name || '—'}</Text>
+            <Text selectable>{detail.content || '（无正文）'}</Text>
+            <Text selectable>
+              {detail.metadata
+                ? JSON.stringify(detail.metadata, null, 2)
+                : '无可解析的扩展信息'}
+            </Text>
+
+            <Text accessibilityLiveRegion="polite">{notice}</Text>
+            <AppButton
+              title="复制完整详情"
+              onPress={() => copy(JSON.stringify(detail, null, 2))}
+            />
+            <AppButton
+              title="复制原文"
+              disabled={!detail.content}
+              onPress={() => copy(detail.content)}
+            />
+          </>
         )}
-      </Modal>
+      </BottomSheetModal>
     </ScreenShell>
   );
 }

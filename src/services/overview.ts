@@ -55,6 +55,7 @@ export async function overview(
     points: [...times]
       .sort((a, b) => a[0] - b[0])
       .map(([t, value]) => ({
+        timestampSec: t,
         label: new Date(t * 1000).toLocaleString(),
         value,
       })),

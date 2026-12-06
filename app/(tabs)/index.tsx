@@ -1,6 +1,9 @@
 import { Redirect } from 'expo-router';
 
-import { adminConfigState, hasAuthenticatedAdminSession } from '@/src/store/admin-config';
+import {
+  adminConfigState,
+  hasAuthenticatedAdminSession,
+} from '@/src/store/admin-config';
 
 const { useSnapshot } = require('valtio/react');
 
