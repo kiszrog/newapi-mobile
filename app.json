@@ -23,13 +23,14 @@
       "icon": "./icons/android/playstore-icon.png",
       "package": "com.baiyangapi.admin",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./icons/android/playstore-icon.png"
+        "backgroundColor": "#123034",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./icons/ios/AppIcon.appiconset/icon-1024.png"
+      "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-router",
