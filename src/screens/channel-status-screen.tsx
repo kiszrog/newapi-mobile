@@ -1,3 +1,4 @@
+import { balances, cached, remember } from '../store/channel-balance-cache';
 import { CategoryTools, ChannelTools } from '../components/station-tools';
 import {
   channelCategoryState,
@@ -56,6 +57,7 @@ function ChannelList({ site }: { site: NewApiServerConfig }) {
     } | null>(null),
     [model, M] = useState(''),
     [notice, N] = useState('');
+  const wallet = useSnapshot(balances).rows;
   const filters = { keyword: useDebouncedValue(search.trim()), group, status };
   const cache = useQueryClient();
   const groups = useQuery({
@@ -97,12 +99,27 @@ function ChannelList({ site }: { site: NewApiServerConfig }) {
           return `${c.name}：${r.message}${r.seconds === undefined ? '' : `（${r.seconds} 秒）`}`;
         }
         case 'balance': {
-          const b = await refreshBalance(site, c.id);
+          const b = await refreshBalance(
+            site,
+            c.id,
+            cached(wallet, site.id, c.id, c.base_url)?.preferredProvider,
+          );
           if (b.kind === 'raw') {
             setRawBalance(b.text);
-            return '上游返回自定义余额原文';
+            return '内置渠道余额：上游返回自定义原文';
           }
-          return `${c.name}：余额 ${b.text}`;
+          const record =
+            b.kind === 'wallet'
+              ? b
+              : {
+                  kind: 'builtin' as const,
+                  provider: 'builtin',
+                  text: b.text,
+                  note: '内置渠道余额',
+                  updatedAt: Math.floor(Date.now() / 1000),
+                };
+          remember(site.id, c.id, c.base_url, record);
+          return `${c.name}：${b.kind === 'wallet' ? '用户钱包' : '内置渠道余额'} ${b.text} ${record.note}`;
         }
         case 'delete':
           await deleteChannel(site, c.id);
@@ -121,7 +138,7 @@ function ChannelList({ site }: { site: NewApiServerConfig }) {
         cache.invalidateQueries({ queryKey: ['channel-health', site.id] }),
       ]);
     },
-    onError: (e) => N(e.message),
+    onError: (e) => N(`${new Date().toLocaleTimeString()} · ${e.message}`),
   });
   const [showGroups, selectGroups] = useState(false),
     [hidden, hide] = useState<string[]>([]);
@@ -225,7 +242,8 @@ function ChannelList({ site }: { site: NewApiServerConfig }) {
             </Text>
             <Text>
               已用 {formatAmount(c.usedUsd, site.currencySymbol)} · 上游余额{' '}
-              {balanceText(c)}
+              {cached(wallet, site.id, c.id, c.base_url)?.displayText ??
+                balanceText(c)}
             </Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               <AppButton

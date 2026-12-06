@@ -1,4 +1,4 @@
-import { newApiRequest } from '../lib/newApiClient';
+import { ApiHttpError, newApiRequest } from '../lib/newApiClient';
 import { buildPageParams, normalizePagedResult } from '../lib/pagination';
 import { quotaToUsd } from '../lib/quota';
 import type {
@@ -123,7 +123,7 @@ export function unpackBalance(e: {
     text: valueText(v, e.balance_detail ?? legacy?.balance_detail),
   };
 }
-export async function refreshBalance(s: NewApiServerConfig, id: number) {
+export async function builtinBalance(s: NewApiServerConfig, id: number) {
   try {
     return unpackBalance(
       await newApiRequest(s, `/api/channel/update_balance/${numericId(id)}`, {
@@ -217,4 +217,51 @@ export async function updateModels(
     method: 'PUT',
     json: { id, type: d.type, name: d.name, models: models.join(',') },
   });
+}
+export type WalletPreference = 'auto' | 'sub2api' | 'newapi';
+type WalletEnvelope = {
+  kind: string;
+  status: string;
+  provider: string;
+  display_text: string;
+  updated_at: number;
+  note?: string;
+  raw_balance?: number;
+};
+export async function refreshBalance(
+  s: NewApiServerConfig,
+  id: number,
+  preference: WalletPreference = 'auto',
+) {
+  let d: WalletEnvelope | undefined;
+  try {
+    d = await newApiRequest<WalletEnvelope>(
+      s,
+      `/api/channel/wallet_balance/${numericId(id)}?provider=${preference}`,
+      { timeoutMs: 65000 },
+    );
+    if (!d || typeof d !== 'object') throw Error('钱包响应无效');
+  } catch (e) {
+    if (!(e instanceof ApiHttpError && e.status === 404)) throw e;
+  }
+  if (d?.kind === 'unavailable') throw Error(d.note || '上游钱包余额不可用');
+  if (d && d.kind !== 'unsupported' && d.status !== 'unsupported') {
+    if (
+      d.kind !== 'wallet' ||
+      d.status !== 'ok' ||
+      !Number.isFinite(d.raw_balance) ||
+      typeof d.display_text !== 'string' ||
+      !d.display_text.trim() ||
+      !['sub2api', 'newapi'].includes(d.provider)
+    )
+      throw Error('钱包响应无效');
+    return {
+      kind: 'wallet' as const,
+      provider: d.provider,
+      text: d.display_text,
+      updatedAt: d.updated_at,
+      note: d.note ?? '',
+    };
+  }
+  return builtinBalance(s, id);
 }

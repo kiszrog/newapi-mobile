@@ -1,3 +1,4 @@
+import { balances, cached, prefer } from '../store/channel-balance-cache';
 import { View } from 'react-native';
 import { useState } from 'react';
 import { useSnapshot } from 'valtio';
@@ -170,6 +171,7 @@ export function CategoryTransfer({ s }: { s: string }) {
   );
 }
 export function ChannelTools({ s, c }: { s: Site; c?: Channel }) {
+  const wallet = useSnapshot(balances).rows;
   const cats = useSnapshot(L.channelCategoryState).bySite[s.id];
   const cache = useQueryClient();
   const [panel, P] = useState(''),
@@ -322,6 +324,24 @@ export function ChannelTools({ s, c }: { s: Site; c?: Channel }) {
         )}
         {panel === 'edit' && (
           <>
+            {c && (
+              <>
+                <Text>余额查询方式（仅本机）</Text>
+                <HorizontalChipBar>
+                  {(['auto', 'sub2api', 'newapi'] as const).map((v, i) => (
+                    <FilterChip
+                      key={v}
+                      label={['自动探测', 'Sub2API 钱包', 'New API 钱包'][i]}
+                      active={
+                        (cached(wallet, s.id, c.id, c.base_url)
+                          ?.preferredProvider ?? 'auto') === v
+                      }
+                      onPress={() => prefer(s.id, c.id, c.base_url, v)}
+                    />
+                  ))}
+                </HorizontalChipBar>
+              </>
+            )}
             <HorizontalChipBar>
               {Object.entries(channelTypes).map(([v, n]) => (
                 <FilterChip

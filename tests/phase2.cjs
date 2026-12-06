@@ -105,7 +105,7 @@ test('groups, single balance and delete', async (t) => {
     assert.ok(url.endsWith('/update_balance/7'));
     return ok(12);
   });
-  assert.deepEqual(await c.refreshBalance(s, 7), {
+  assert.deepEqual(await c.builtinBalance(s, 7), {
     kind: 'balance',
     value: 12,
     text: '12',
