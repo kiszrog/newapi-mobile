@@ -149,7 +149,7 @@ function Dashboard({ site }: { site: NewApiServerConfig }) {
             points={result.points}
             formatValue={money}
           />
-          <DashboardErrors site={site} hours={days * 24} end={end} />
+          <DashboardErrors key={`${site.id}:${days}:${end}`} site={site} hours={days * 24} end={end} />
           <BarChartCard
             title="热点模型"
             subtitle="按区间消耗排序"

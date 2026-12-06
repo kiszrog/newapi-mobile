@@ -374,3 +374,63 @@ test('online and subscription amounts stay separate; positive audit delta', () =
   assert.equal(sub.paid, 3.5);
   assert.equal(p('兑换码 ID 503', {}).credit, null);
 });
+test('three diagnostic views retain matching rows and sample percentages', () => {
+  const {
+      diagnosticChannels,
+      groupSummary,
+    } = require('../src/services/overview.ts'),
+    { groupErrors } = require('../src/services/live-log.ts');
+  const rows = [
+    {
+      channel: 7,
+      channel_name: 'A',
+      model_name: 'demo',
+      content: 'status_code=503 no available accounts',
+    },
+    { channel: 7, channel_name: 'A', model_name: 'demo', content: 'HTTP 429' },
+    { channel: 0, model_name: 'other', content: 'request 999' },
+  ];
+  assert.deepEqual(diagnosticChannels(rows), [[7, rows.slice(0, 2)]]);
+  assert.equal(
+    groupErrors(rows, 'category').find(([k]) => k === '无可用账号/渠道')[1][0],
+    rows[0],
+  );
+  assert.equal(
+    groupErrors(rows, 'code').find(([k]) => k === '429')[1][0],
+    rows[1],
+  );
+  assert.equal(groupSummary(rows.slice(0, 2), 3).fraction, 2 / 3);
+  assert.deepEqual(groupSummary(rows, 3).models, ['demo', 'other']);
+});
+test('channel rates only use exact type totals, bounded query, sample and missing denominator', async (t) => {
+  const { channelErrorRate } = require('../src/services/overview.ts');
+  let totals = { 2: 7, 5: 2 };
+  const calls = [];
+  fixture(t, (u) => {
+    calls.push(u.pathname);
+    assert.equal(u.searchParams.get('channel'), '7');
+    assert.equal(u.searchParams.get('page_size'), '1');
+    assert.equal(u.searchParams.get('p'), '1');
+    assert.equal(
+      +u.searchParams.get('end_timestamp') -
+        u.searchParams.get('start_timestamp'),
+      86400,
+    );
+    return { items: [], total: totals[u.searchParams.get('type')] };
+  });
+  const get = () => channelErrorRate(site, 7, 24, 1760000000000);
+  assert.deepEqual(await get(), {
+    success: 7,
+    errors: 2,
+    total: 9,
+    low: true,
+    rate: 2 / 9,
+  });
+  assert.equal(calls.length, 2);
+  totals = { 2: 9, 5: 1 };
+  assert.equal((await get()).low, false);
+  totals = { 2: 0, 5: 0 };
+  assert.equal((await get()).rate, null);
+  totals = {};
+  await assert.rejects(get(), /总数/);
+});

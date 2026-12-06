@@ -6,6 +6,7 @@ import {
   seconds,
 } from '../lib/pagination';
 import type {
+  LogViewModel,
   NewApiServerConfig,
   NewApiChannel,
   NewApiLogStat,
@@ -91,6 +92,72 @@ export async function recentErrors(
   return {
     byCode: groupErrors(items, 'code'),
     byCategory: groupErrors(items, 'category'),
-    recent: items.slice(0, 5),
+    channels: diagnosticChannels(items),
+    sampleSize: items.length,
+  };
+}
+export function diagnosticChannels(rows: LogViewModel[]) {
+  const buckets = new Map<number, LogViewModel[]>();
+  for (const row of rows) {
+    if (!Number.isSafeInteger(row.channel) || row.channel < 1) continue;
+    const list = buckets.get(row.channel) ?? [];
+    list.push(row);
+    buckets.set(row.channel, list);
+  }
+  return [...buckets].sort((a, b) => b[1].length - a[1].length || a[0] - b[0]);
+}
+export function groupSummary(rows: LogViewModel[], sampleSize: number) {
+  const models = new Map<string, number>();
+  for (const row of rows)
+    if (row.model_name)
+      models.set(row.model_name, (models.get(row.model_name) ?? 0) + 1);
+  return {
+    fraction: sampleSize ? rows.length / sampleSize : 0,
+    channels: [
+      ...new Set(
+        rows.map((r) =>
+          r.channel > 0
+            ? `${r.channel_name || '渠道'} #${r.channel}`
+            : '未分配渠道',
+        ),
+      ),
+    ],
+    models: [...models]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 2)
+      .map(([name]) => name),
+    summary: rows[0]?.content ?? '',
+  };
+}
+export async function channelErrorRate(
+  s: NewApiServerConfig,
+  id: number,
+  hours: number,
+  end: number,
+) {
+  if (!Number.isSafeInteger(id) || id < 1 || ![1, 24, 168, 720].includes(hours))
+    throw Error('无效的渠道或时间窗');
+  const common = `${buildPageParams(1, 1, s.pageIndexBase)}&channel=${id}&start_timestamp=${seconds(end - hours * 3600000)}&end_timestamp=${seconds(end)}`;
+  async function count(type: 2 | 5) {
+    const d = await newApiRequest<{ total?: number }>(
+      s,
+      `/api/log/?${common}&type=${type}`,
+    );
+    if (
+      typeof d?.total !== 'number' ||
+      !Number.isSafeInteger(d.total) ||
+      d.total < 0
+    )
+      throw Error('缺少有效的分页总数');
+    return d.total;
+  }
+  const [success, errors] = await Promise.all([count(2), count(5)]);
+  const total = success + errors;
+  return {
+    success,
+    errors,
+    total,
+    rate: total ? errors / total : null,
+    low: total > 0 && total < 10,
   };
 }
