@@ -31,6 +31,14 @@ export function customHeaders(input: unknown): Record<string, string> {
   }
   return result;
 }
+export class ApiHttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   json?: Record<string, unknown>;
@@ -85,12 +93,14 @@ export async function newApiRequest<T>(
     try {
       body = JSON.parse(text);
     } catch {
-      throw Error(
+      throw new ApiHttpError(
+        res.status,
         `站点返回非 JSON（HTTP ${res.status}），请检查地址与 WAF 放行头`,
       );
     }
     if (!res.ok || body?.success !== true)
-      throw Error(
+      throw new ApiHttpError(
+        res.status,
         `请求失败（HTTP ${res.status}）：${body?.message || '响应格式或权限异常'}`,
       );
     return options.returnEnvelope ? body : body.data;

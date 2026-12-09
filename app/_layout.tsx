@@ -1,3 +1,4 @@
+import { hydrateBalances } from '@/src/store/channel-balance-cache';
 import '@/src/global.css';
 
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -29,6 +30,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     Promise.all([
+      hydrateBalances(),
       hydrateThemeMode(),
       hydrateChannelCategories(),
       hydrateAdminConfig(),

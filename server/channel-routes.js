@@ -1,4 +1,5 @@
 const rules = [
+  [/^\/api\/channel\/wallet_balance\/[1-9]\d*$/, ['GET']],
   [/^\/api\/channel\/[1-9]\d*\/status$/, ['POST']],
   [/^\/api\/channel\/$/, ['GET', 'PUT', 'DELETE', 'POST']],
   [/^\/api\/channel\/fetch_models\/[1-9]\d*$/, ['GET']],

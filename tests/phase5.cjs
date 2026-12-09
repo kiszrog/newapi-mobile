@@ -335,7 +335,7 @@ test('balance labels and translated upstream 404', async (t) => {
   t.mock.method(global, 'fetch', () =>
     Response.json({ success: false, message: 'status code: 404' }),
   );
-  await assert.rejects(ch.refreshBalance(site, 2), /上游未提供兼容的余额接口/);
+  await assert.rejects(ch.builtinBalance(site, 2), /上游未提供兼容的余额接口/);
 });
 test('same code multiple categories, metadata precedence, no guessing numeric IDs', () => {
   const {
@@ -433,4 +433,106 @@ test('channel rates only use exact type totals, bounded query, sample and missin
   assert.equal((await get()).rate, null);
   totals = {};
   await assert.rejects(get(), /总数/);
+});
+test('wallet protocol: only endpoint HTTP 404 or unsupported permits builtin fallback', async (t) => {
+  let reply,
+    status = 200;
+  const seen = [];
+  t.mock.method(global, 'fetch', (u, o) => {
+    const path = new URL(u);
+    seen.push(path.pathname);
+    assert.equal(o.method, 'GET');
+    if (path.pathname.includes('/wallet_balance/')) {
+      assert.equal(path.searchParams.get('provider'), 'newapi');
+      return new Response(JSON.stringify(reply), { status });
+    }
+    return Response.json({ success: true, balance: 9 });
+  });
+  const refresh = () => ch.refreshBalance(site, 7, 'newapi');
+  reply = {
+    success: true,
+    data: {
+      kind: 'wallet',
+      provider: 'newapi',
+      status: 'ok',
+      display_text: '0 USD',
+      raw_balance: 0,
+      updated_at: 100,
+    },
+  };
+  assert.equal((await refresh()).text, '0 USD');
+  reply = {
+    success: true,
+    data: {
+      kind: 'unavailable',
+      status: 'no_wallet_field',
+      note: '钱包不可用',
+    },
+  };
+  await assert.rejects(refresh(), /钱包不可用/);
+  reply = { success: false, message: 'upstream 404' };
+  await assert.rejects(refresh());
+  assert.equal(seen.length, 3);
+  status = 403;
+  await assert.rejects(refresh());
+  assert.equal(seen.length, 4);
+  status = 404;
+  assert.equal((await refresh()).text, '9');
+  status = 200;
+  reply = {
+    success: true,
+    data: { kind: 'unsupported', status: 'unsupported' },
+  };
+  assert.equal((await refresh()).text, '9');
+  assert.equal(seen.filter((p) => p.includes('/update_balance/')).length, 2);
+});
+test('wallet display cache isolates sites and addresses and excludes extra fields', async () => {
+  const Module = require('module'),
+    m = new Module('wallet-cache');
+  let stored = '';
+  m.require = (k) =>
+    k === 'valtio'
+      ? { proxy: (x) => x }
+      : k === 'react-native'
+        ? { Platform: { OS: 'ios' } }
+        : {
+            setItemAsync: async (_k, v) => {
+              stored = v;
+            },
+          };
+  m._compile(
+    ts.transpileModule(
+      fs.readFileSync(
+        require.resolve('../src/store/channel-balance-cache.ts'),
+        'utf8',
+      ),
+      {
+        compilerOptions: {
+          module: ts.ModuleKind.CommonJS,
+          target: ts.ScriptTarget.ES2022,
+        },
+      },
+    ).outputText,
+    'wallet-cache.ts',
+  );
+  const b = m.exports;
+  const url = 'https://fixture.invalid/v1';
+  b.remember('a', 7, url, {
+    kind: 'wallet',
+    provider: 'sub2api',
+    text: '0 USD',
+    updatedAt: 5,
+    note: '',
+    key: 'DO_NOT_STORE',
+  });
+  b.prefer('a', 7, url, 'newapi');
+  assert.equal(b.cached(b.balances.rows, 'a', 7, url).displayText, '0 USD');
+  assert.equal(
+    b.cached(b.balances.rows, 'a', 7, url).preferredProvider,
+    'newapi',
+  );
+  assert.equal(b.cached(b.balances.rows, 'b', 7, url), undefined);
+  assert.equal(b.cached(b.balances.rows, 'a', 7, url + '/next'), undefined);
+  await new Promise((r) => setImmediate(r));
+  assert.ok(stored && !stored.includes('DO_NOT_STORE'));
 });
